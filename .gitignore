@@ -1,36 +1,86 @@
-# Gitignore for Second Brain Framework
+# SecondBrain Git Ignore Policy
+# Note: .gitignore is convenience only, never a security boundary.
+# Checkpointing enforces an explicit inclusion allowlist and secret/path exclusions.
+#
+# Ordering rule: structural tracking overrides come FIRST so secret, cache, and
+# local-runtime exclusions below ALWAYS take precedence — even inside state/ or
+# .agents/skills/.
 
-# Local Code Overlays
-personal/code/
-work/code/
-
-# Secrets Staging
-local/
-secrets/
-*.enc
-*.key
-*.pem
-
-# Python Cache & Environment
-__pycache__/
-*.pyc
-.venv/
-env/
-
-# OS Artifacts
-.DS_Store
-Thumbs.db
-
-# Agent Local Caches
-.claude/
-.gemini/
-.agents/
-.cursor/
-
-# Explicitly track Second Brain context files (overrides global gitignore)
+# Structural tracking overrides (counteract user-global gitignore rules)
+!.gitattributes
 !AGENTS.md
 !CLAUDE.md
 !GEMINI.md
 !**/AGENTS.md
 !**/CLAUDE.md
 !**/GEMINI.md
+!/.agents/
+/.agents/*
+!/.agents/skills/
+!/.agents/skills/**
+!/state/
+!/state/**
+!/dashboard/
+/dashboard/*
+!/dashboard/.gitkeep
+!/dashboard/index.html
+
+# Machine-local runtime state, SQLite search DB/sidecars, backups, bindings, locks, journals
+/local/
+**/local/
+*.db
+*.db-*
+*.db.*
+*.sqlite
+*.sqlite-*
+*.sqlite.*
+*.sqlite3
+*.sqlite3-*
+*.sqlite3.*
+
+# Transient scratch work
+/scratch/
+**/scratch/
+
+# Local code overlays under any knowledge area (including newly added areas)
+/*/code/
+/*/code/**
+
+# Secrets, keys, and local environment files (override any tracking rule above)
+/secrets/
+**/secrets/
+.env
+.env.*
+.envrc
+*.enc
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Raw conversation transcript exports (outside ordinary Brain sync)
+/transcripts/
+**/transcripts/
+*.transcript.jsonl
+
+# Legacy generated HTML location (tracked snapshot lives at dashboard/index.html)
+/_meta/*.html
+
+# Python cache and local virtual environments
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+
+# Harness local caches
+.claude/
+.gemini/
+.cursor/
+.omp/

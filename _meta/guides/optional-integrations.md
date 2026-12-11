@@ -1,126 +1,38 @@
-# Optional integrations
+# Optional Integrations
 
-[Back to the README](../../README.md)
+[Back to README](../../README.md)
 
-These examples are optional, not prerequisites for using the workspace. The original prompt bodies are preserved below for deliberate use; reading this guide does not require running them or installing an integration.
-
-## SOPS + `age` Encrypted Secret Vault (Optional)
-
-By default, the Second Brain never stores plaintext credentials (`constraints.md`). If you want your assistant to run authenticated read-only API/database queries (Jira, GitHub/GitLab, firewalls, IPAM, etc.) and want those encrypted credentials to travel safely across your machines via Git without exposing plaintext, you can set up a **SOPS + `age` encrypted vault** (`_meta/secrets.enc.yaml`).
-
-> **How it stays safe:**
-> - Your private decryption key (`~/.config/sops/age/keys.txt`) lives **outside** the repository in your home directory (`chmod 600`) and is never committed.
-> - Only the SOPS-encrypted file (`_meta/secrets.enc.yaml`, where every value is encrypted with `age` + AES-256-GCM and a MAC over the entire file structure) is committed to your private brain repository.
-> - Under `constraints.md` (`HC-01`), the assistant may decrypt keys into memory inside a script or child-process wrapper (`bin/with-secret`), but is strictly forbidden from printing, echoing, logging, or writing raw secret values into any file or chat response.
-
-### Step 1: Install `age` and `sops`
-
-- **macOS (Homebrew):**
-  ```bash
-  brew install age sops
-  ```
-- **Linux (Ubuntu/Debian):**
-  ```bash
-  sudo apt-get update && sudo apt-get install -y age
-  # Download latest sops binary from https://github.com/getsops/sops/releases
-  ```
-
-### Step 2: Generate Your Local `age` Keypair (Outside the Repo)
-
-Run this once per machine (or copy `keys.txt` securely between your own machines via 1Password/Keeper):
-
-```bash
-mkdir -p ~/.config/sops/age
-age-keygen -o ~/.config/sops/age/keys.txt
-chmod 600 ~/.config/sops/age/keys.txt
-```
-
-`age-keygen` will print your **public key** (`# public key: age1...`). Copy that `age1...` string (not the `AGE-SECRET-KEY-1...` line).
-
-### Step 3: Create `.sops.yaml` in Your Brain Root
-
-Create `.sops.yaml` at the root of your brain repository using your `age1...` public key:
-
-```yaml
-creation_rules:
-  - path_regex: (^|/)_meta/secrets\.enc\.yaml$
-    age: age1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-```
-
-### Step 4: Create or Edit `_meta/secrets.enc.yaml`
-
-1. Export `SOPS_AGE_KEY_FILE` in your `~/.zshrc` (or pass it inline):
-   ```bash
-   export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
-   ```
-2. Open/create the encrypted vault in your `$EDITOR`:
-   ```bash
-   sops _meta/secrets.enc.yaml
-   ```
-   *(Or encrypt an existing YAML file in place with `sops --encrypt --in-place _meta/secrets.enc.yaml`, ensuring no plaintext temporary file is ever left on disk.)*
-
-### Step 5: One-Shot Prompt to Wire SOPS + `age` Into Your Brain
-
-Once `~/.config/sops/age/keys.txt` and `_meta/secrets.enc.yaml` exist, paste this prompt into your assistant to wire up the value-silent wrapper and metadata ledger:
-
-````markdown
-Set up SOPS + `age` secret consumption and metadata tracking in this Second Brain workspace without ever printing, echoing, or logging a secret value (`HC-01`):
-
-1. Verify Key & Vault Presence (Value-Silent):
-   - Confirm `~/.config/sops/age/keys.txt` exists (`0600` permissions) and `.sops.yaml` is present at the repo root.
-   - Decrypt `_meta/secrets.enc.yaml` in memory via Python (`subprocess.check_output(["sops", "-d", "_meta/secrets.enc.yaml"])` with `SOPS_AGE_KEY_FILE` set) and print ONLY the top-level and second-level YAML key names (NEVER any values).
-
-2. Create or Update `bin/with-secret`:
-   - Ensure `bin/with-secret` disables shell tracing (`set +x`), resolves secrets from `_meta/secrets.enc.yaml` via `sops -d`, injects the requested key into a single child command's environment without offering any flag or mode that prints a value to stdout, and exits non-zero on a missing key.
-   - Test the boundary using a non-existent key name (`__nonexistent_probe__`) so denial proves the wrapper works without touching a real credential.
-
-3. Register Secret Metadata in `_meta/environment.json` & `memory/MEMORY.md`:
-   - Record `secret_management` (`_meta/secrets.enc.yaml`, `SOPS with age`) and the value-free access register (service name, key path, scope, owner) in `_meta/environment.json`.
-   - Add the non-secret `secrets["<service>"]` key paths to the relevant `memory/system_<name>.md` cards (using the label `Vault Pointer:`) so future sessions know where each service's credentials live without guessing.
-````
+SecondBrain requires no external services, plugins, secret managers, or MCP servers. Use the guidance below only when you deliberately choose to connect an optional external tool.
 
 ---
 
-## SkillSpector-inspired scanning
+## 1. Connecting External Skills or MCP Servers
 
-[NVIDIA SkillSpector](https://github.com/nvidia/skillspector) is the inspiration for the local [`_meta/skillspector.py`](../skillspector.py) scanner. The local script checks Markdown, shell, and Python skill files against a small set of regular expressions. Its `SAFE` label means no configured pattern matched, not that a skill is safe. Manually review skill instructions, scripts, permissions, and external destinations before use; a regex scan cannot certify safety.
+Before enabling any third-party skill, CLI wrapper, or MCP server (`HC-01`, `HC-03`, `HC-08`, `HC-09`):
 
-### Original scanner prompt
+1. **Verify provenance and license:** Confirm who maintains the tool and whether its license permits your intended use.
+2. **Inspect source and permissions manually:** Read the skill instructions, scripts, network destinations, and startup commands. Automated regex scans are evidence only, never a safety verdict.
+3. **Verify data destinations:** Confirm that any external API or model provider is approved for the sensitivity level of the notes in your workspace (`HC-06`).
+4. **Keep configuration harness-local and modular:** Configure MCP servers in your harness's local or ignored configuration (for example `.omp/mcp.json` or user profile settings, never committing raw secrets).
+5. **Start read-only and least-privilege:** Verify one benign read query first; document how to disable or revoke the integration and record operational gotchas in `memory/system_<name>.md`.
 
-```markdown
-Analyze the repository's `skills/` directory for security vulnerabilities inspired by NVIDIA SkillSpector.
-Create or update `_meta/skillspector.py` to inspect all markdown and script files in `skills/` for:
-1. Hardcoded API keys, tokens, or private RSA keys.
-2. Dangerous shell commands (`rm -rf /`, `curl | bash`, unquoted variables).
-3. Prompt injection vulnerabilities or instruction override attempts.
-4. Exfiltration risks (sending local file contents to external URLs).
-Ensure `python3 _meta/skillspector.py` runs during the `/checkpoint` ritual.
-```
+---
 
-## STORM-inspired research
+## 2. Managing Credentials Safely (Non-Secret References Only)
 
-[Stanford STORM](https://github.com/stanford-oval/storm) explores multi-perspective research and article generation. This example asks for a local research workflow inspired by it, not installation of STORM. Check conclusions against primary documentation and source evidence.
+Never commit plaintext passwords, tokens, API keys, or private keys into SecondBrain (`HC-01`).
 
-### Original research prompt
+- Store secrets outside the repository in your OS keychain, password manager CLI, or an external encrypted store such as `~/.config/agents/secrets.enc.yaml` encrypted with SOPS + `age` (keeping `~/.config/sops/age/keys.txt` at `chmod 600` outside Git).
+- Track only **non-secret metadata references** inside `state/config.json` (`credential_references`) or `memory/system_<name>.md` (for example service name, vault path, key name, and owner—never values).
+- Test secret-wrapper denial using non-existent key names (such as `__nonexistent_probe__`) rather than probing real credentials.
+- Prefer non-interactive CLIs and headless tooling over driving personal browser profiles or desktop GUIs (`HC-09`).
 
-```markdown
-Build a deep technical research skill in `skills/rituals/research.md` inspired by Stanford STORM.
-The skill must follow a 4-stage research workflow:
-1. Perspective Discovery: Generate 3-5 distinct technical perspectives/hypotheses before reading files or web searching.
-2. Multi-Source Search & Inspection: Query primary documentation, source code, and authoritative references.
-3. Adversarial Refutation Pass: Actively attempt to disprove the leading hypothesis against edge cases and failure modes.
-4. Structured Synthesis: Produce a clear Markdown report with executive summary, technical breakdown, evidence log, and verified conclusions.
-```
+---
 
-## Context7 documentation ingestion
+## 3. Adding Custom Workflows
 
-[Context7](https://context7.com) supplies documentation snippets and examples for libraries and tools. This example saves a reusable cheat-sheet in `work/runbooks/`. Confirm the target library version and verify API signatures and parameters against its primary documentation; retrieving snippets alone does not guarantee that examples are current or verified.
+When you outgrow the baseline `checkpoint` and `health` rituals (for example, adding a structured technical research or release-checklist workflow):
 
-### Original cheat-sheet prompt
-
-```markdown
-I am working with [Target Technology/Library, e.g., Next.js 15 / FastAPI / Fortinet REST API].
-Please fetch or reference up-to-date documentation snippets from Context7 (https://context7.com) for this library.
-Save the structured cheat-sheet and API definitions in `work/runbooks/<technology>-cheat-sheet.md`.
-Ensure all code examples use verified, current API signatures and parameter structures.
-```
+1. Write the plain-Markdown procedure in `skills/rituals/<name>.md` defining trigger, inputs, steps, safe stop conditions, and required evidence.
+2. Optionally add a thin adapter in `.agents/skills/<name>/SKILL.md` pointing back to `skills/rituals/<name>.md`.
+3. Test it on a disposable example and verify workspace integrity with `python3 _meta/brain-health.py --quick`.

@@ -1,46 +1,40 @@
-# Standard Operating Procedure / Runbook Title
+# Runbook Title
 
-* **Created At:** YYYY-MM-DD
-* **Category:** Infrastructure / Software / Security
-* **Target Audience:** Engineering Team
-
----
-
-## Executive Summary
-
-Brief summary of what this runbook covers and when to use it.
+- **Created:** YYYY-MM-DD
+- **Scope:** Topic or system covered by this procedure
 
 ---
 
-## Prerequisites & Requirements
+## Summary
 
-* Prerequisite 1
-* Prerequisite 2
+Brief overview of what this runbook accomplishes and when to run it.
 
----
+## Prerequisites
 
-## Step-by-Step Procedure
+- Required access, tools, or verification checks before starting.
 
-### Step 1: Pre-Execution Verification
-```bash
-# Verification commands
+## Procedure
+
+### Step 1: Pre-Check
+
+```sh
+# Read-only verification command
 ```
 
-### Step 2: Main Execution
-```bash
-# Main execution commands
+### Step 2: Execute
+
+```sh
+# Scoped action
 ```
 
-### Step 3: Post-Execution Verification
-```bash
-# Validation commands
+### Step 3: Verify
+
+```sh
+# Post-action check
 ```
 
----
+## Rollback
 
-## Rollback & Contingency Plan
-
-If step 2 fails, execute the following rollback steps:
-```bash
-# Rollback commands
+```sh
+# Steps to revert safely if verification fails
 ```

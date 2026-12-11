@@ -1,25 +1,37 @@
-# Assistant setup
+# Assistant Setup
 
-[Back to the README](../../README.md)
+[Back to README](../../README.md)
 
-The workspace stores context in plain files so different assistants can use the same knowledge. Tool-specific loading behavior varies by version and configuration; verify what the installed tool actually reads rather than assuming every editor loads the same files automatically.
+SecondBrain stores instructions and knowledge in plain Markdown files so different AI assistants read and update the same workspace. Loading behavior varies by tool and version; confirm what your installed tool actually loads rather than assuming automatic expansion.
 
-## Shared context convention
+---
 
-- `AGENTS.md` contains the instructions and context. The root file supplies workspace-wide rules; topic files such as `personal/AGENTS.md`, `work/AGENTS.md`, and `lab/AGENTS.md` hold local context and session logs.
-- Existing `CLAUDE.md` and `GEMINI.md` symlinks point to the adjacent `AGENTS.md`. Preserve those links and edit the content file, not a separate copy. No link replacement is needed.
-- Load the root and applicable parent/topic `AGENTS.md` files for the active directory. The repository's lean context set also includes `constraints.md` and `memory/MEMORY.md`.
-- Root `AGENTS.md` includes `@constraints.md`. If the tool does not expand imports or otherwise load the full context set, explicitly attach or read `constraints.md` and `memory/MEMORY.md`, along with any missing topic context. A shared file does not guarantee that an already-running session has refreshed its contents.
+## Shared Context Convention
 
-## Tool setup
+- `AGENTS.md` is the canonical instruction file at the repository root and in each knowledge area (`personal/`, `work/`, `lab/`, plus any area you add).
+- Sibling `CLAUDE.md` and `GEMINI.md` symlinks point to the adjacent `AGENTS.md`. Edit `AGENTS.md`, never replace symlinks with separate copies. On platforms where Git symlinks are disabled, read `AGENTS.md` directly.
+- Root `AGENTS.md` imports `@./constraints.md` and `@./memory/MEMORY.md`. If your assistant displays `@./...` literally instead of expanding it, open both files explicitly before acting.
+- Keep thin slash-skill adapters under `.agents/skills/<name>/SKILL.md` pointing to canonical procedures under `skills/rituals/`.
 
-| Tool | Context setup |
-| --- | --- |
-| Claude Code | Use the existing `CLAUDE.md` links; confirm the root and relevant topic context are loaded. |
-| Gemini CLI | Use the existing `GEMINI.md` links; confirm the configured context filename and loaded scope. |
-| Codex | Use its `AGENTS.md` discovery mechanism; explicitly provide any context not loaded by the installed version. The Aider command below is not a Codex command. |
-| Google Antigravity | Configure or explicitly attach `AGENTS.md` and the additional context files; verify the installed version's loading behavior. |
-| Cursor / Windsurf | Use the editor's supported rules or context attachment mechanism to reference the shared files. Verify loading and import expansion; do not assume legacy `.cursorrules` or `.windsurfrules` behavior applies to every version. |
-| Aider | From the repository root, use `aider --read AGENTS.md --read constraints.md --read memory/MEMORY.md`, adding the active topic's `AGENTS.md` with another `--read` flag. |
+---
 
-For post-upgrade harness configuration and additional context wiring, see the [Patch 3 guide](../patches/brain-bootstrap-patch-3-guide.md).
+## Tool-Specific Notes
+
+| Tool | Recommended Setup |
+| :--- | :--- |
+| **OMP (`omp`)** *(recommended)* | Launch `omp` at the repository root (optionally inside Orca). OMP natively discovers `AGENTS.md`, expands `@./` imports, and discovers project skills under `.agents/skills/<name>/SKILL.md` (`source: agents:project`). Verify with `omp skill list --json`. |
+| **Claude Code** | Uses root and area `CLAUDE.md` symlinks; verify `@./constraints.md` and `@./memory/MEMORY.md` are loaded in context. |
+| **Gemini CLI** | Uses root and area `GEMINI.md` symlinks; verify configured context filename and import loading. |
+| **Codex** | Uses `AGENTS.md` discovery; attach or read `constraints.md` and `memory/MEMORY.md` explicitly if `@./` imports are not expanded. |
+| **Cursor / Windsurf** | Attach `AGENTS.md`, `constraints.md`, `memory/MEMORY.md`, and the active area `AGENTS.md` via the editor's workspace context mechanism. |
+| **Aider** | From repository root: `aider --read AGENTS.md --read constraints.md --read memory/MEMORY.md` (plus `--read <area>/AGENTS.md`). |
+
+---
+
+## Platform & Graceful-Degradation Notes
+
+- Plain Markdown editing and opening `dashboard/index.html` work offline in any editor/browser.
+- Local tooling requires Git (with configured commit identity) and a maintained Python 3.11+ installation (standard library only; no `requirements.txt`, `pip`, virtual environment, or installer). On macOS, Homebrew or Python.org is recommended over Apple's system Python (neither is mandatory); invoke your compatible interpreter explicitly if default `python3` is older.
+- **When SQLite FTS5 is unavailable:** `_meta/brain-search.py` automatically falls back to deterministic direct-file search with zero setup.
+- **When OMP session tracking is unavailable (or after moving transcripts across paths):** `_meta/session-ledger.py` reports the store status honestly without claiming zero pending sessions, `_meta/brain-checkpoint.py --no-omp` performs ordinary local checkpoints cleanly, and restored transcripts from another checkout path can be explicitly rebound without modifying raw transcript bytes via `python3 _meta/session-ledger.py rebind --transcript <path> --session-id <id>`. Owner-installed Git hooks run with local-only Git environment restrictions (`GIT_ALLOW_PROTOCOL=""`, `GIT_NO_LAZY_FETCH=1`, `GIT_TERMINAL_PROMPT=0`), though hooks remain owner-trusted code rather than an OS sandbox.
+- POSIX `fcntl` file locking, `dir_fd` `O_NOFOLLOW` traversal, symlink checks, clean-clone onboarding, and 20-scenario simulated two-machine acceptance are validated on macOS (`darwin arm64`, local APFS, Python 3.11.16 & 3.15.2). Physical two-machine hardware tests, network filesystems (NFS/SMB), Linux, and Windows require separate validation before being claimed as supported.

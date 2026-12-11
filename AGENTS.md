@@ -1,84 +1,83 @@
-# Master Constitution (`AGENTS.md`)
+# SecondBrain Constitution (`AGENTS.md`)
 
-Welcome to the Second Brain workspace. This repository is a unified, vendor-neutral repository of knowledge, rules, and memory that travels with you across devices and AI interfaces.
-
----
-
-## Core Principle
+This repository is a portable, file-based knowledge workspace owned by its user, not a hosted service managed by the template publisher. Every AI assistant works on the same canonical Markdown files.
 
 > **The chat forgets; files don't.**
-> Conversations compact and vanish. Nothing durable may live only in a temporary chat thread. Everything worth keeping becomes a file in this repository during the same session in which it occurred. Every folder is a topic; its context file (`AGENTS.md`) is the topic's living knowledge. Dated session-log entries compound into durable knowledge over time. This repository is the single source of truth.
-
----
-
-## How Context Works
-
-- **One Brain, Many Agents:** This workspace is tool-neutral. Whether using Google Antigravity, Gemini CLI, Claude Code, Codex, or Cursor, every agent reads and writes to the exact same files.
-- **The Symlink Convention:** `AGENTS.md` is the primary master content file for every directory. To ensure compatibility, `GEMINI.md` and `CLAUDE.md` in each folder are symlinks pointing directly to `AGENTS.md`. Every agent loads the exact same context. Edit the content once; every agent sees it.
-- **Auto-loading Folder Context:** When operating in a specific directory, the agent must load and respect that directory's `AGENTS.md` (and its parent-level constitutions) to obtain the topic's state, boundaries, and session logs.
-
----
-
-## Routing Table
-
-| Target / Subject | Owning Path | Scope & Routing Purpose |
-| :--- | :--- | :--- |
-| **Personal Knowledge** | `personal/` | Personal life tracking, projects, logs, health, and aspirations. |
-| **Professional Work** | `work/` | Technical tickets, projects, runbooks, incidents, and career notes. |
-| **Overlay Code Repos** | `work/code/` & `personal/code/` | Gitignored code repos & scripts; branding-free, no knowledge files. |
-| **Lab & Prototypes** | `lab/` | Coding experiments, technical research, and playground activities. |
-| **Durable Memories** | `memory/` | Cross-cutting facts, entity indices, and permanent memory logs. |
-| **Skills & Rituals** | `skills/` & `skills/rituals/` | Automation rituals, how-to guides, lessons learned, and security scans. |
-| **Dashboard & Audit Engine** | `_meta/` | Stats, linter, health audit, environment ledger, and web control center. |
-
----
-
-## Precedence Table: Single Source of Truth
-
-| Fact Class | Owning Store (Single Source of Truth) | Reconcile & Update Rule |
-| :--- | :--- | :--- |
-| **Operating Rules & Hard Constraints** | `constraints.md` | Updated exclusively via co-editing contract (`## Log`). |
-| **Machine Tools, Ports, Jobs & Credentials** | `_meta/environment.json` | Updated via machine ledger and environment audit scripts. |
-| **Current State of a Topic / Project** | That topic's context file (`work/AGENTS.md`, `work/<ticket>.md`) | Updated during active work in that topic folder. |
-| **Live Code Repos & Configs** | `work/code/<repo>/` (Git repo itself) | Brain holds pointers & knowledge in `work/`, never copies. |
-| **Live Systems & Infrastructure State** | The live system itself (queried read-only) | Live query overrides offline claims. |
-
----
-
-## Context Split: Expertise vs. Situational
-
-To ensure maximum context efficiency and prevent prompt bloat, context is split into two tiers:
-
-1. **Expertise Context (Always Loaded — Keep Lean):**
-   - Root `AGENTS.md`, `constraints.md`, `memory/MEMORY.md`, and the active working folder's `AGENTS.md`.
-   - *Target Size:* Stays flat over time (< 45KB).
-
-2. **Situational Context (Fetched On Demand):**
-   - Historical archives, runbooks, idea boards, tickets, and detail pages.
-   - *Target Size:* Grows without limit as documents accumulate, reached via routing and targeted search.
-
-
-## Retrieval Rules & The Lesson-to-Memory Funnel
-
-- **Search first:** Before investigating something this brain already tracks, search existing notes and cross-link old and new records in both directions.
-- **Two-Stage Lesson $\rightarrow$ Memory Funnel:**
-  - **Stage 1 — Lessons (`skills/lessons.md`):** Chronological incident post-mortems and troubleshooting narratives (*What bit me / Why it happened / The fix*). Every lesson must end with either `- **Promoted to:** [[path]]` or `- **Disposition:** ledger-only`.
-  - **Stage 2 — Living System Cards & Skills (`memory/system_*.md` or `skills/<name>/SKILL.md`, indexed in `memory/MEMORY.md`):** Standing entity facts, architecture, and reusable operational recipes (how to authenticate, query APIs, use custom fields/transitions, and avoid system-specific gotchas). Because `memory/MEMORY.md` is part of the startup kernel, indexing core systems in `memory/MEMORY.md` prevents repeatedly reverse-engineering scripts or re-triggering known API/CLI errors.
-- **In-Turn Script-Archeology & Error Trigger:** Whenever the agent has to inspect local scripts to rediscover how to call an API/tool, or resolves a non-obvious API/CLI schema, field, or transition error, it must update the owning `memory/system_*.md` card (or `skills/<name>/SKILL.md` + `memory/MEMORY.md` pointer) in the same turn without waiting to be asked.
----
-
-## Voice and Prose Rules
-
-- **Write in first person:** Everything in this brain is written in the first person ("I", "my", "me").
-- **Neutral, clean voice:** Keep prose simple, declarative, and clear. Avoid fluff, unnecessary adjectives, or robotic AI phrasing.
-- **No AI attribution:** Do not attribute changes to specific AI assistants. All commits and file additions represent my own thoughts and actions.
+> Conversations compact and disappear. Persist durable decisions, project state, dated events, lessons, and cross-cutting facts in files during the session in which they occur.
 
 ---
 
 ## Imports
 
-Adhere to the living contract and permanent memory index defined in:
+Load the living contract and permanent memory index before acting:
+
 @./constraints.md
 @./memory/MEMORY.md
 
-If a harness displays either `@` import literally instead of expanding it at session start, open both `constraints.md` and `memory/MEMORY.md` on Turn 1 before running any tool.
+If the active harness displays either `@` import literally instead of expanding it at startup, read both `constraints.md` and `memory/MEMORY.md` before taking any other action.
+
+---
+
+## Context Split & Area Loading
+
+- **One canonical source per directory:** `AGENTS.md` is the master instruction file at root and inside each knowledge area. Sibling `CLAUDE.md` and `GEMINI.md` symlinks point to `AGENTS.md`; always edit `AGENTS.md` rather than replacing symlinks with copies. On environments where symlinks are unavailable, read `AGENTS.md` explicitly.
+- **Startup context (always loaded — keep lean):** Root `AGENTS.md`, `constraints.md`, `memory/MEMORY.md`, and the active area's `AGENTS.md`. Keep these concise and free of chronological logs or volatile counters (advisory target: `< 32 KB` combined).
+- **Situational context (fetched on demand):** Living project/topic notes, `<area>/history/sessions/YYYY-MM-DD.md`, `constraints-log.md`, templates, and runbooks. These grow without cap.
+- **Read-only answers need no filing ceremony:** Answer simple lookups and exploratory questions directly without creating session-log noise. Persist meaningful decisions, investigations, plans, and state changes promptly; confirm target scope before external writes or commits.
+
+---
+
+## State, Events, Lessons, and Memory
+
+| Kind | Question It Answers | Canonical Owner | Update Rule |
+| :--- | :--- | :--- | :--- |
+| **Living State** | *What is true right now?* | `<area>/projects/<slug>.md` (with `Status: active` or `Status: closed`) or topic note | Update current state in place; keep pointers in `README.md` / `<area>/AGENTS.md` concise and update them only when status, title, or path changes. |
+| **Dated Events** | *What happened on that date?* | `<area>/history/sessions/YYYY-MM-DD.md` | Prepend `### YYYY-MM-DD — [Topic]` entries newest-first; link to living notes. Never rewrite historical events as current state and never log new events inline inside `AGENTS.md`. |
+| **Lessons** | *What surprised us and how do we prevent a repeat?* | `skills/lessons.md` | Prepend a dated post-mortem ending with `- **Promoted to:** [[path]]` (pointing to a real file) or `- **Disposition:** ledger-only`. |
+| **Durable Memory** | *What cross-cutting fact or tool recipe outlives one task?* | `memory/<slug>.md`, indexed once in `memory/MEMORY.md` | Date the observation and cite its source. Search first and update existing cards instead of duplicating. Verify dated memory against the owning file or live source before asserting it as current. |
+
+---
+
+## Routing & Precedence
+
+| Path | Scope & Owner |
+| :--- | :--- |
+| `personal/` | Personal notes, goals, projects (`personal/projects/`), and `personal/history/sessions/`. |
+| `work/` | Professional projects (`work/projects/`), runbooks, decisions, and `work/history/sessions/`. |
+| `lab/` | Experiments, prototypes, research, and `lab/history/sessions/`. |
+| `personal/code/`, `work/code/`, `lab/code/` | Gitignored external code repositories; keep clean of Brain and agent artifacts. |
+| `memory/` | Cross-cutting memory cards (`memory/*.md`) and single-line index (`memory/MEMORY.md`). |
+| `skills/` & `.agents/skills/` | `skills/lessons.md`, canonical rituals (`skills/rituals/*.md`), and thin portable harness adapters. |
+| `state/` | Tracked portable operational state: `state/config.json`, owner `state/workspace.json` (created lazily on init/first durable write), immutable review receipts (`state/session-reviews/`), and pending observations (`state/session-observations/`). |
+| `dashboard/` | Tracked deterministic offline checkpoint snapshot (`dashboard/index.html`; regenerated via `_meta/brain-dashboard.py`). |
+| `_meta/` | Local stdlib tools (`_meta/brain-health.py`, `_meta/brain-search.py`, `_meta/session-ledger.py`, `_meta/brain-checkpoint.py`, `_meta/brain-dashboard.py`) and beginner guides (`_meta/guides/`). |
+| `_inbox/` & `_templates/` | Unsorted incoming notes (`_inbox/`) and optional note shapes (`_templates/`). |
+| `local/` & `scratch/` | Gitignored machine-local state (SQLite index, bindings, locks, recovery journals in `local/`) and temporary work (`scratch/`). Never leave the only copy of durable knowledge here. |
+
+> **Routing & Precedence Rules:**
+> 1. Every non-hidden top-level directory must appear in the Routing Table; add a row in the same edit when adding a new area.
+> 2. Where a fact already has an owner, link to it (`[[path]]` or relative Markdown link) rather than copying it.
+> 3. `constraints.md` owns active rules (`constraints-log.md` owns rule history); living notes own current state; `<area>/history/sessions/` owns dated events; `state/` owns portable config and review evidence; external repos and authorized live systems outrank notes. "Newer wins" applies *inside* the owning store, never by letting an index or snapshot override the owner.
+
+---
+
+## Retrieval, Health & Checkpointing
+
+- **Search first:** Before reconstructing known context, run `python3 _meta/brain-search.py "<words or identifier>"` (optionally `--area <area>` or `--json`). Open the canonical owning file; search rank is not factual authority, and historical events never override active owners. If a known note is hard to find, repair its title, link, or index entry and retry the query.
+- **Integrity check (`/health`):** Run `python3 _meta/brain-health.py --quick` (or `--full`) per [skills/rituals/health.md](skills/rituals/health.md).
+- **Checkpoint (`/checkpoint`):** Near the end of a session or day, run [skills/rituals/checkpoint.md](skills/rituals/checkpoint.md) to file state and dated events, capture genuine lessons/memories, verify health, and execute a deterministic **local-only** Commit K / Commit R / conditional Commit D transaction via `python3 _meta/brain-checkpoint.py` (with verified-prefix OMP session review via `python3 _meta/session-ledger.py`, or `--no-omp` when OMP tracking is unavailable). All automated commits to this Brain occur exclusively through `_meta/brain-checkpoint.py` (explicitly authorized user Git operations remain permitted). A Git remote is entirely optional; no network or remote operation is part of checkpointing.
+
+---
+
+## Evolving This Brain
+
+- **Add a knowledge area:** Create `<area>/AGENTS.md`, `<area>/history/sessions/.gitkeep`, and optional `CLAUDE.md`/`GEMINI.md` symlinks to `AGENTS.md`; add a row to the Routing Table above; run `python3 _meta/brain-health.py --quick`.
+- **Add a repeatable ritual or skill:** Write one canonical Markdown workflow in `skills/rituals/<name>.md` (or `skills/<name>/SKILL.md`). If slash-skill discovery helps, add a thin pointer in `.agents/skills/<name>/SKILL.md` rather than duplicating instructions.
+- **Connect external skills or MCP tools:** Manually inspect source code, permissions, and data destinations first (`HC-08`), keep credentials outside tracked files (`HC-01`), verify read-only access before enabling writes (`HC-03`), and record non-obvious usage recipes in `memory/system_<name>.md`.
+- **Change rules or workflows:** Show the exact diff, agree material safety changes with the owner, log any Hard Line edit in `constraints-log.md`, and verify with `python3 _meta/brain-health.py --quick`.
+
+---
+
+## Voice
+
+Write clear, direct, factual prose in the owner's preferred voice without filler, flattery, or unrequested AI attribution.

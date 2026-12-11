@@ -1,0 +1,5 @@
+# Preserve canonical LF UTF-8 bytes for content-addressed and schema-validated portable state.
+state/config.json -text
+state/workspace.json -text
+state/session-reviews/*.json -text
+state/session-observations/*.json -text

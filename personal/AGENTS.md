@@ -1,16 +1,13 @@
 # Personal Area (`personal/AGENTS.md`)
 
-This directory houses all my personal life tracking, goals, financial logs, health data, and personal coding or creative projects.
+Owns personal notes, goals, life admin, and personal projects.
 
----
+## Structure
 
-## Current Focus
+- **Living state & projects:** Create `personal/projects/<slug>.md` (with `Status: active` or `Status: closed`) or topic notes directly under `personal/`.
+- **Dated events:** Record session activity newest-first in `personal/history/sessions/YYYY-MM-DD.md`. Do not append session logs here.
+- **External code:** Keep separate personal Git repositories under gitignored `personal/code/` without Brain or agent files.
 
-- Setting up and organizing my personal knowledge workspace.
+## Active Pointers
 
----
-
-## Session log
-
-### 2026-07-31 — Workspace Initialization
-- Initialized personal second brain tracking area.
+*No active personal projects recorded yet.*

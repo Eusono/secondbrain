@@ -1,16 +1,13 @@
 # Lab Area (`lab/AGENTS.md`)
 
-This directory is my space for coding experiments, technical research, prototypes, playground activities, and AI benchmarking.
+Owns experiments, prototypes, technical research, and sandbox notes.
 
----
+## Structure
 
-## Current Focus
+- **Living state & projects:** Create `lab/projects/<slug>.md` (with `Status: active` or `Status: closed`) or experiment notes under `lab/`.
+- **Dated events:** Record session activity newest-first in `lab/history/sessions/YYYY-MM-DD.md`. Do not append session logs here.
+- **External code:** Keep separate experimental Git repositories under gitignored `lab/code/` without Brain or agent files.
 
-- Technical research, prompt engineering, and prototype development.
+## Active Pointers
 
----
-
-## Session log
-
-### 2026-07-31 — Workspace Initialization
-- Initialized lab and research tracking area.
+*No active lab projects recorded yet.*

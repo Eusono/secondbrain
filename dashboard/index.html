@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SecondBrain — Offline Checkpoint Snapshot</title>
+  <style>:root{--bg:#f8fafc;--card:#ffffff;--ink:#0f172a;--muted:#475569;--border:#cbd5e1;--accent:#1d4ed8;--ok-bg:#dcfce7;--ok-fg:#166534;--warn-bg:#fef3c7;--warn-fg:#92400e;--danger-bg:#fee2e2;--danger-fg:#991b1b;--muted-bg:#e2e8f0;--muted-fg:#334155}*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;font-size:15px}header{background:#0f172a;color:#f8fafc;padding:1.25rem 1.5rem;border-bottom:3px solid var(--accent)}.header-inner,.wrap{max-width:1120px;margin:0 auto}h1{margin:0;font-size:1.35rem;letter-spacing:-0.01em}.subtitle{margin:0.35rem 0 0;color:#cbd5e1;font-size:0.9rem}nav{background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}.nav-inner{max-width:1120px;margin:0 auto;padding:0.55rem 1.5rem;display:flex;flex-wrap:wrap;gap:0.5rem 1rem}nav a{color:var(--accent);text-decoration:none;font-size:0.9rem;font-weight:600}nav a:hover{text-decoration:underline}main{padding:1.25rem 1.5rem 3rem}section{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:1.1rem 1.25rem;margin-bottom:1.25rem}h2{margin:0 0 0.75rem;font-size:1.1rem;border-bottom:1px solid var(--border);padding-bottom:0.4rem}h3{margin:1rem 0 0.5rem;font-size:0.95rem;color:var(--muted)}.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0.75rem}.kpi{border:1px solid var(--border);border-radius:6px;padding:0.75rem;background:var(--bg)}.kpi-label{font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted)}.kpi-value{font-size:1.45rem;font-weight:700;margin:0.15rem 0}.kpi-sub{font-size:0.8rem;color:var(--muted)}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:0.9rem}th,td{text-align:left;padding:0.5rem 0.65rem;border-bottom:1px solid var(--border);vertical-align:top}th{background:var(--bg);font-size:0.8rem;text-transform:uppercase;letter-spacing:0.03em;color:var(--muted)}.empty{color:var(--muted);font-style:italic}.subpath,.meta{font-size:0.8rem;color:var(--muted)}code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:0.85em;background:var(--bg);padding:0.08rem 0.3rem;border-radius:3px}header code{background:#1e293b;color:#f8fafc}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.badge{display:inline-block;padding:0.12rem 0.45rem;border-radius:999px;font-size:0.78rem;font-weight:600;white-space:nowrap}.badge-ok{background:var(--ok-bg);color:var(--ok-fg)}.badge-warn{background:var(--warn-bg);color:var(--warn-fg)}.badge-danger{background:var(--danger-bg);color:var(--danger-fg)}.badge-muted{background:var(--muted-bg);color:var(--muted-fg)}.callout{padding:0.65rem 0.85rem;border-radius:6px;margin:0.6rem 0;font-size:0.88rem;border:1px solid var(--border);background:var(--bg);color:var(--muted)}.callout-warn{background:var(--warn-bg);color:var(--warn-fg);border-color:#fcd34d}.meta-bar{display:flex;flex-wrap:wrap;gap:0.6rem 1.25rem;align-items:center;margin-top:0.55rem;font-size:0.82rem;color:#cbd5e1}footer{max-width:1120px;margin:0 auto;padding:0 1.5rem 2rem;font-size:0.82rem;color:var(--muted)}</style>
+</head>
+<body data-source-digest="18765c329475d51158d26b51427a6007918816844015f6df96e8563eca29881f" data-renderer-version="1.1.0" data-input-scope-version="2">
+  <header>
+    <div class="header-inner">
+      <h1>SecondBrain — Offline Checkpoint Snapshot</h1>
+      <p class="subtitle">Deterministic static snapshot derived exclusively from committed Git HEAD state (uncommitted worktree edits are excluded).</p>
+      <div class="meta-bar">
+        <span><span class="badge badge-muted">uninitialized starter</span></span>
+        <span>Renderer <code>v1.1.0</code> (scope <code>v2</code>)</span>
+        <span>Source Digest <code>18765c329475d511...</code></span>
+        <span>Inputs: 30 files, 4 templates, 0 receipts, 0 observations</span>
+      </div>
+    </div>
+  </header>
+  <nav aria-label="Dashboard Sections">
+    <div class="nav-inner">
+      <a href="#overview">Overview</a>
+      <a href="#active-work">Active Work</a>
+      <a href="#session-history">Session History</a>
+      <a href="#session-reviews">Session Review Status</a>
+      <a href="#memory">Memory</a>
+      <a href="#lessons">Lessons</a>
+      <a href="#portable-integrity">Portable Integrity</a>
+    </div>
+  </nav>
+  <main class="wrap">
+    <section id="overview">
+      <h2>1. Overview</h2>
+      <div class="kpi-grid"><div class="kpi"><div class="kpi-label">Knowledge Areas</div><div class="kpi-value">3</div><div class="kpi-sub">Registered areas</div></div><div class="kpi"><div class="kpi-label">Canonical Notes</div><div class="kpi-value">13</div><div class="kpi-sub">Markdown files</div></div><div class="kpi"><div class="kpi-label">Active Projects</div><div class="kpi-value">0</div><div class="kpi-sub">0 unclassified / 0 closed</div></div><div class="kpi"><div class="kpi-label">Filed Events</div><div class="kpi-value">0</div><div class="kpi-sub">Area history entries</div></div><div class="kpi"><div class="kpi-label">Memory Cards</div><div class="kpi-value">0</div><div class="kpi-sub">0 orphan</div></div><div class="kpi"><div class="kpi-label">Lessons</div><div class="kpi-value">0</div><div class="kpi-sub">0 promoted / 0 ledger-only</div></div><div class="kpi"><div class="kpi-label">Committed Receipts</div><div class="kpi-value">0</div><div class="kpi-sub">0 pending observations</div></div><div class="kpi"><div class="kpi-label">Portable Integrity</div><div class="kpi-value">PASS</div><div class="kpi-sub">0 advisory</div></div></div>
+      <div class="callout">This tracked HTML file is generated exclusively from committed Git <code>HEAD</code> state; uncommitted worktree edits and untracked drafts are never included. Verify freshness read-only with <code>python3 _meta/brain-dashboard.py --check</code> and regenerate with <code>python3 _meta/brain-dashboard.py</code>.</div>
+    </section>
+    <section id="active-work">
+      <h2>2. Active Work</h2>
+      <h3>Registered Knowledge Areas</h3>
+      <div class="table-wrap"><table><thead><tr><th>Area</th><th>Notes</th><th>Active Projects</th><th>Unclassified</th><th>Closed</th><th>Filed Events</th></tr></thead><tbody><tr><td><a href="../lab/AGENTS.md">lab/</a></td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td><a href="../personal/AGENTS.md">personal/</a></td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td><a href="../work/AGENTS.md">work/</a></td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td></tr></tbody></table></div>
+      <h3>Canonical Project Records</h3>
+      <div class="callout">Projects with missing or ambiguous <code>Status:</code> markers are classified as <strong>unclassified</strong> and never silently counted as closed.</div>
+      <div class="table-wrap"><table><thead><tr><th>Project</th><th>Area</th><th>Status</th><th>Updated</th></tr></thead><tbody><tr><td colspan="4" class="empty">No canonical project records found under <code>&lt;area&gt;/projects/</code>.</td></tr></tbody></table></div>
+    </section>
+    <section id="session-history">
+      <h2>3. Session History</h2>
+      <div class="callout">Displays dated events filed in canonical <code>&lt;area&gt;/history/sessions/</code> notes. This is not a complete inventory of AI conversations; unfiled or local-only chats do not appear here.</div>
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Area</th><th>Topic</th><th>Summary</th></tr></thead><tbody><tr><td colspan="4" class="empty">No dated session events filed yet under <code>&lt;area&gt;/history/sessions/</code>.</td></tr></tbody></table></div>
+    </section>
+    <section id="session-reviews">
+      <h2>4. Session Review Status</h2>
+      <div class="callout">Derived exclusively from committed portable review receipts (<code>state/session-reviews/</code>) and pending observations (<code>state/session-observations/</code>) in Git history. Raw transcripts and machine-local session stores are never accessed. The absence of portable pending observations does <strong>not</strong> prove all conversations have been reviewed; machine-local session availability and undiscovered subsequent activity remain unknown. Run <code>python3 _meta/session-ledger.py status</code> locally to inspect local sessions.</div>
+      
+      <div class="kpi-grid"><div class="kpi"><div class="kpi-label">Verified Evidence</div><div class="kpi-value">0</div><div class="kpi-sub">Source availability unknown</div></div><div class="kpi"><div class="kpi-label">Unresolved Observations</div><div class="kpi-value">0</div><div class="kpi-sub">Known pending reviews</div></div><div class="kpi"><div class="kpi-label">Conflicts</div><div class="kpi-value">0</div><div class="kpi-sub">Divergent review chains</div></div><div class="kpi"><div class="kpi-label">Unverified History</div><div class="kpi-value">0</div><div class="kpi-sub">Missing/unreachable commits</div></div></div>
+      <div class="table-wrap" style="margin-top:0.75rem"><table><thead><tr><th>Session</th><th>Portable Status</th><th>Verified Boundary</th><th>Committed Receipts</th><th>Details</th></tr></thead><tbody><tr><td colspan="5" class="empty">No committed portable review receipts or observations recorded in Git history. This does not prove all local conversations have been reviewed.</td></tr></tbody></table></div>
+    </section>
+    <section id="memory">
+      <h2>5. Memory</h2>
+      <div class="table-wrap"><table><thead><tr><th>Memory Card</th><th>Index Status</th><th>Summary</th></tr></thead><tbody><tr><td colspan="3" class="empty">No durable memory cards indexed yet in <code>memory/MEMORY.md</code>.</td></tr></tbody></table></div>
+    </section>
+    <section id="lessons">
+      <h2>6. Lessons</h2>
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Lesson</th><th>Disposition</th><th>Summary</th></tr></thead><tbody><tr><td colspan="4" class="empty">No dated lessons recorded yet in <code>skills/lessons.md</code>.</td></tr></tbody></table></div>
+    </section>
+    <section id="portable-integrity">
+      <h2>7. Portable Integrity</h2>
+      <div class="callout">Shows only integrity findings reproducible from portable tracked workspace files. Live Python interpreter paths, hostnames, SQLite FTS5 availability, local locks/journals, and Git remote config are intentionally excluded. Run <code>python3 _meta/brain-health.py --full</code> locally for live environmental checks.</div>
+      <div class="table-wrap"><table><thead><tr><th>Severity</th><th>Check</th><th>Path</th><th>Message</th></tr></thead><tbody><tr><td colspan="4" class="empty">Zero portable integrity findings detected from tracked workspace inputs.</td></tr></tbody></table></div>
+      <h3>Startup Context Raw UTF-8 Sizes</h3>
+      <div class="table-wrap"><table><thead><tr><th>Startup Chain</th><th>Raw UTF-8 Size</th></tr></thead><tbody><tr><td><code>AGENTS.md</code></td><td>7,902 bytes</td></tr><tr><td><code>chain:lab</code></td><td>14,935 bytes</td></tr><tr><td><code>chain:personal</code></td><td>14,964 bytes</td></tr><tr><td><code>chain:work</code></td><td>14,946 bytes</td></tr><tr><td><code>constraints.md</code></td><td>5,618 bytes</td></tr><tr><td><code>core_total</code></td><td>14,365 bytes</td></tr><tr><td><code>lab/AGENTS.md</code></td><td>570 bytes</td></tr><tr><td><code>max_chain_total</code></td><td>14,964 bytes</td></tr><tr><td><code>memory/MEMORY.md</code></td><td>845 bytes</td></tr><tr><td><code>personal/AGENTS.md</code></td><td>599 bytes</td></tr><tr><td><code>work/AGENTS.md</code></td><td>581 bytes</td></tr></tbody></table></div>
+    </section>
+  </main>
+  <footer>
+    <p>SecondBrain offline checkpoint snapshot &middot; full source digest: <code>18765c329475d51158d26b51427a6007918816844015f6df96e8563eca29881f</code> &middot; no scripts, no external assets, no network requests.</p>
+  </footer>
+</body>
+</html>
