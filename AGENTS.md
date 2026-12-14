@@ -50,7 +50,7 @@ If the active harness displays either `@` import literally instead of expanding 
 | `skills/` & `.agents/skills/` | `skills/lessons.md`, canonical rituals (`skills/rituals/*.md`), and thin portable harness adapters. |
 | `state/` | Tracked portable operational state: `state/config.json`, owner `state/workspace.json` (created lazily on init/first durable write), immutable review receipts (`state/session-reviews/`), and pending observations (`state/session-observations/`). |
 | `dashboard/` | Tracked deterministic offline checkpoint snapshot (`dashboard/index.html`; regenerated via `_meta/brain-dashboard.py`). |
-| `_meta/` | Local stdlib tools (`_meta/brain-health.py`, `_meta/brain-search.py`, `_meta/session-ledger.py`, `_meta/brain-checkpoint.py`, `_meta/brain-dashboard.py`) and beginner guides (`_meta/guides/`). |
+| `_meta/` | Local stdlib tools (`_meta/brain-health.py`, `_meta/brain-search.py`, `_meta/session-ledger.py`, `_meta/brain-checkpoint.py`, `_meta/brain-dashboard.py`, `_meta/brain-upgrade.py`), manifest/baselines, and beginner guides (`_meta/guides/`). |
 | `_inbox/` & `_templates/` | Unsorted incoming notes (`_inbox/`) and optional note shapes (`_templates/`). |
 | `local/` & `scratch/` | Gitignored machine-local state (SQLite index, bindings, locks, recovery journals in `local/`) and temporary work (`scratch/`). Never leave the only copy of durable knowledge here. |
 
@@ -64,8 +64,9 @@ If the active harness displays either `@` import literally instead of expanding 
 ## Retrieval, Health & Checkpointing
 
 - **Search first:** Before reconstructing known context, run `python3 _meta/brain-search.py "<words or identifier>"` (optionally `--area <area>` or `--json`). Open the canonical owning file; search rank is not factual authority, and historical events never override active owners. If a known note is hard to find, repair its title, link, or index entry and retry the query.
-- **Integrity check (`/health`):** Run `python3 _meta/brain-health.py --quick` (or `--full`) per [skills/rituals/health.md](skills/rituals/health.md).
-- **Checkpoint (`/checkpoint`):** Near the end of a session or day, run [skills/rituals/checkpoint.md](skills/rituals/checkpoint.md) to file state and dated events, capture genuine lessons/memories, verify health, and execute a deterministic **local-only** Commit K / Commit R / conditional Commit D transaction via `python3 _meta/brain-checkpoint.py` (with verified-prefix OMP session review via `python3 _meta/session-ledger.py`, or `--no-omp` when OMP tracking is unavailable). All automated commits to this Brain occur exclusively through `_meta/brain-checkpoint.py` (explicitly authorized user Git operations remain permitted). A Git remote is entirely optional; no network or remote operation is part of checkpointing.
+- **Integrity check (`/brain-health`):** Run `python3 _meta/brain-health.py --quick` (or `--full`) per [skills/rituals/health.md](skills/rituals/health.md).
+- **Checkpoint (`/brain-checkpoint`):** Near the end of a session or day, run [skills/rituals/checkpoint.md](skills/rituals/checkpoint.md) to file state and dated events, capture genuine lessons/memories, verify health, and execute a deterministic **local-only** Commit K / Commit R / conditional Commit D transaction via `python3 _meta/brain-checkpoint.py` (with verified-prefix OMP session review via `python3 _meta/session-ledger.py`, or `--no-omp` when OMP tracking is unavailable). All automated commits to this Brain occur exclusively through `_meta/brain-checkpoint.py` (explicitly authorized user Git operations remain permitted). A Git remote is entirely optional; no network or remote operation is part of checkpointing.
+- **Template upgrade (`/brain-upgrade`):** Upgrade template-owned engine files offline from a local release directory via `python3 _meta/brain-upgrade.py --from <release-dir>` per [skills/rituals/brain-upgrade.md](skills/rituals/brain-upgrade.md).
 
 ---
 

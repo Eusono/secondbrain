@@ -1,5 +1,5 @@
 ---
-name: health
+name: brain-health
 description: Run the SecondBrain integrity and wiring health audit via _meta/brain-health.py.
 ---
 

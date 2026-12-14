@@ -1,0 +1,192 @@
+{
+  "baselines_dir": "_meta/baselines",
+  "config_schema_version": 1,
+  "files": {
+    ".agents/skills/brain-checkpoint/SKILL.md": {
+      "mode": "0644",
+      "sha256": "88610b1f8ab33621cdc8c5afadc5f7d70325e283c525b7de0f8102362626ec81",
+      "tier": "dist"
+    },
+    ".agents/skills/brain-health/SKILL.md": {
+      "mode": "0644",
+      "sha256": "34fbb9217d17d21aa363363c1afa59af001c3993a9f33e75e3c0955bdec79922",
+      "tier": "dist"
+    },
+    ".agents/skills/brain-upgrade/SKILL.md": {
+      "mode": "0644",
+      "sha256": "6c83d28a677e7bd279d4240454cb5d81844908bb31d7ba883317c1fd55c9ffec",
+      "tier": "dist"
+    },
+    ".gitignore": {
+      "baseline": "_meta/baselines/gitignore.base",
+      "mode": "0644",
+      "sha256": "603876aeb9397c0b276fd1129e8bcf328c529f2876ea99c4cac7514496df0a40",
+      "tier": "shared"
+    },
+    "AGENTS.md": {
+      "baseline": "_meta/baselines/AGENTS.md.base",
+      "mode": "0644",
+      "sha256": "49eaa724bd222e2d6899d977dbeaaede08989b8ff1b51abd25ca205fb8d6af4d",
+      "tier": "shared"
+    },
+    "_meta/baselines/AGENTS.md.base": {
+      "mode": "0644",
+      "sha256": "49eaa724bd222e2d6899d977dbeaaede08989b8ff1b51abd25ca205fb8d6af4d",
+      "tier": "dist"
+    },
+    "_meta/baselines/constraints.md.base": {
+      "mode": "0644",
+      "sha256": "eaefb5ba90c6be331bb99ce5786a4d3aa5967ec563f8b8dece89e67720a051aa",
+      "tier": "dist"
+    },
+    "_meta/baselines/gitignore.base": {
+      "mode": "0644",
+      "sha256": "603876aeb9397c0b276fd1129e8bcf328c529f2876ea99c4cac7514496df0a40",
+      "tier": "dist"
+    },
+    "_meta/baselines/state__config.json.base": {
+      "mode": "0644",
+      "sha256": "471c28f12d62964efa86dded1920f2ba049ca85ae0a8e68a389abc83392dbea3",
+      "tier": "dist"
+    },
+    "_meta/brain-checkpoint.py": {
+      "mode": "0755",
+      "sha256": "764896a5a9524507d9d5e7cac8796553c43128309fcb0ab1deb2827bdfa6fa96",
+      "tier": "dist"
+    },
+    "_meta/brain-dashboard.py": {
+      "mode": "0755",
+      "sha256": "38672b5fc732e39d6ab183d91900177836e5379a03c7dcc5a683dc48488e2836",
+      "tier": "dist"
+    },
+    "_meta/brain-health.py": {
+      "mode": "0755",
+      "sha256": "b050735c929067019f6c62fd6fd66d1d0b51700941a67c4cd294bb29858ecf4f",
+      "tier": "dist"
+    },
+    "_meta/brain-search.py": {
+      "mode": "0755",
+      "sha256": "dec9045569e9aafcfa7fc7a0a36ad94c734e9f4e9173836a0bda10be9832d659",
+      "tier": "dist"
+    },
+    "_meta/brain-upgrade.py": {
+      "mode": "0755",
+      "sha256": "91410027435f20665d899a83f614b6d7f8916e64b16c06beab15716d4ba181be",
+      "tier": "dist"
+    },
+    "_meta/brain_common.py": {
+      "mode": "0755",
+      "sha256": "19056723bd0dcc1836dc418a56659714e60c4a8a1baf45b214ff09a8d77b3f89",
+      "tier": "dist"
+    },
+    "_meta/guides/assistant-setup.md": {
+      "mode": "0644",
+      "sha256": "9e68382fa73c3b3bc04c390ce1e6c6f0e6046573f249f4e55315a0f22e002c9b",
+      "tier": "dist"
+    },
+    "_meta/guides/getting-started.md": {
+      "mode": "0644",
+      "sha256": "1873486d0e6b8acf0f833b609b6121dda92ee00bc7f59f04f070bb179b647073",
+      "tier": "dist"
+    },
+    "_meta/guides/optional-integrations.md": {
+      "mode": "0644",
+      "sha256": "8a4cf838977400ebacee3c001e76916234a0d66ce357658539459acd0e685d02",
+      "tier": "dist"
+    },
+    "_meta/guides/technical-reference.md": {
+      "mode": "0644",
+      "sha256": "daceb15749485a44f88f26e547e887b34258765ba9b174bb32b7524cf08c7d26",
+      "tier": "dist"
+    },
+    "_meta/guides/upgrading.md": {
+      "mode": "0644",
+      "sha256": "8502e8476f11d527f5b31daa71c3cee48ec3b91bcd7216bae70d69042c3dfea0",
+      "tier": "dist"
+    },
+    "_meta/session-ledger.py": {
+      "mode": "0755",
+      "sha256": "acf11f9d329c557a1bec003ba7a46742a21b408db36f5289a28631efa578c92b",
+      "tier": "dist"
+    },
+    "_meta/tests/__init__.py": {
+      "mode": "0644",
+      "sha256": "6c888e484022e74111f482b201f5c33a3be12848a90bd79cfb1432648c95c517",
+      "tier": "dist"
+    },
+    "_meta/tests/benchmark_search.py": {
+      "mode": "0755",
+      "sha256": "18f93472a26088cc791a887b8b62e075f71d4897d736af4dd285af0f9cc5180f",
+      "tier": "dist"
+    },
+    "_meta/tests/test_brain_upgrade.py": {
+      "mode": "0755",
+      "sha256": "8c5a1df71e60968a2efe4ccb2f9e773b04cdd61817f857d2436dd608b928e317",
+      "tier": "dist"
+    },
+    "_meta/tests/test_checkpoint.py": {
+      "mode": "0755",
+      "sha256": "fbe4d8da61bd917b3431841b01c472fb943fe5c5ceb5da283d372450317d3199",
+      "tier": "dist"
+    },
+    "_meta/tests/test_common.py": {
+      "mode": "0755",
+      "sha256": "27a470858ebfaeaefbd53b0ad222662c0a4e0b8dcdefa3d622c7cf9aeb3267cc",
+      "tier": "dist"
+    },
+    "_meta/tests/test_dashboard.py": {
+      "mode": "0755",
+      "sha256": "8c38b03f3277427d506eb38af53a1e831501725364e46643e5805b881dd0058f",
+      "tier": "dist"
+    },
+    "_meta/tests/test_health.py": {
+      "mode": "0755",
+      "sha256": "0fbae9df165dae244c689a52b8016bc922ff01a57b03feccbd19b94e57a6d146",
+      "tier": "dist"
+    },
+    "_meta/tests/test_multi_machine_acceptance.py": {
+      "mode": "0755",
+      "sha256": "4565ff12fd74d4d770c2ec300ea7a041a556edb67863ad1c1bf6dbcc7ced23c2",
+      "tier": "dist"
+    },
+    "_meta/tests/test_search.py": {
+      "mode": "0755",
+      "sha256": "f3cbfaba9a086f24a8d33d1287c8e61ff3974a5c373208051c4395d798e47d19",
+      "tier": "dist"
+    },
+    "_meta/tests/test_session_ledger.py": {
+      "mode": "0755",
+      "sha256": "05a61efb1bd319de42f6c12ebf47856f72a5889d4989e242bce204e5b2584e7e",
+      "tier": "dist"
+    },
+    "constraints.md": {
+      "baseline": "_meta/baselines/constraints.md.base",
+      "mode": "0644",
+      "sha256": "eaefb5ba90c6be331bb99ce5786a4d3aa5967ec563f8b8dece89e67720a051aa",
+      "tier": "shared"
+    },
+    "skills/rituals/brain-upgrade.md": {
+      "mode": "0644",
+      "sha256": "ae4f235b6c12267db3fc3da35ecacb022958f684f7a72b7fc05e49bf64c26f7c",
+      "tier": "dist"
+    },
+    "skills/rituals/checkpoint.md": {
+      "mode": "0644",
+      "sha256": "54dfecafc13fc65dbe212b3ef2f94eb0b3e2b103bad0877fde4e271027598ae3",
+      "tier": "dist"
+    },
+    "skills/rituals/health.md": {
+      "mode": "0644",
+      "sha256": "1e8477140073b013474e692eba471662d5afb5c8bf8bdead02af558cfbc88d1f",
+      "tier": "dist"
+    },
+    "state/config.json": {
+      "baseline": "_meta/baselines/state__config.json.base",
+      "mode": "0644",
+      "sha256": "471c28f12d62964efa86dded1920f2ba049ca85ae0a8e68a389abc83392dbea3",
+      "tier": "shared"
+    }
+  },
+  "manifest_version": 1,
+  "template_version": "1.1.0"
+}

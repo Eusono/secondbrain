@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import ast
 import collections
+import hashlib
 import html.parser
 import importlib.util
 import json
@@ -53,12 +54,14 @@ REQUIRED_FILES = (
     "skills/lessons.md",
     "skills/rituals/checkpoint.md",
     "skills/rituals/health.md",
+    "skills/rituals/brain-upgrade.md",
     "state/config.json",
 )
 
 EXPECTED_ADAPTERS = (
-    (".agents/skills/checkpoint/SKILL.md", "checkpoint", "skills/rituals/checkpoint.md"),
-    (".agents/skills/health/SKILL.md", "health", "skills/rituals/health.md"),
+    (".agents/skills/brain-checkpoint/SKILL.md", "brain-checkpoint", "skills/rituals/checkpoint.md"),
+    (".agents/skills/brain-health/SKILL.md", "brain-health", "skills/rituals/health.md"),
+    (".agents/skills/brain-upgrade/SKILL.md", "brain-upgrade", "skills/rituals/brain-upgrade.md"),
 )
 
 STARTUP_ADVISORY_BYTES = 32_768
@@ -293,12 +296,14 @@ class HealthAuditor:
         release: bool = False,
         staged_scope: bool = False,
         portable_only: bool = False,
+        suppress_engine_drift: bool = False,
     ) -> None:
         self.root = root.resolve(strict=True)
         self.mode = mode
         self.release = release
         self.staged_scope = staged_scope
         self.portable_only = portable_only
+        self.suppress_engine_drift = suppress_engine_drift
         self.findings: list[Finding] = []
         self.startup_bytes: dict[str, int] = {}
         self.workspace_status: str = "unknown"
@@ -308,6 +313,7 @@ class HealthAuditor:
         self.search_status: dict[str, Any] = {}
         self.session_checkpoint_status: dict[str, Any] = {}
         self.dashboard_status: dict[str, Any] = {}
+        self.manifest_status: dict[str, Any] = {}
         self.config: dict[str, Any] | None = None
         self._is_git_repo = os.path.lexists(self.root / ".git")
         self._candidate_index_modes: dict[str, str] | None = None
@@ -2113,15 +2119,16 @@ class HealthAuditor:
             "test.pem",
             "state/example.key",
             "state/session-reviews/.env",
-            ".agents/skills/health/example.pem",
+            ".agents/skills/brain-health/example.pem",
             "work/example.db.bak",
             "personal/code/repo/file.md",
             "work/code/repo/file.md",
             "learning/code/repo/file.md",
         )
         must_track = (
-            ".agents/skills/checkpoint/SKILL.md",
-            ".agents/skills/health/SKILL.md",
+            ".agents/skills/brain-checkpoint/SKILL.md",
+            ".agents/skills/brain-health/SKILL.md",
+            ".agents/skills/brain-upgrade/SKILL.md",
             "state/config.json",
             "dashboard/index.html",
             "AGENTS.md",
@@ -3316,6 +3323,200 @@ class HealthAuditor:
             "tokenizer": canonical_tok,
         }
 
+    def check_manifest_engine_drift(self) -> None:
+        """Non-blocking advisory comparing manifest-owned `dist` files against `_meta/manifest.json`."""
+        manifest_rel = "_meta/manifest.json"
+        raw_bytes: bytes | None = None
+        read_err: str | None = None
+
+        if self.staged_scope and self._candidate_index_modes is not None:
+            mode = self._candidate_index_modes.get(manifest_rel)
+            if mode is None:
+                raw_bytes = None
+            elif mode not in ("100644", "100755"):
+                read_err = f"Staged {manifest_rel} is not a regular file (mode {mode})"
+            else:
+                proc = bc.git_run(self.root, ["show", f":{manifest_rel}"], read_only=True)
+                if proc.returncode != 0:
+                    read_err = f"Cannot read staged {manifest_rel}"
+                else:
+                    raw_bytes = proc.stdout
+        else:
+            try:
+                safe_m = bc.resolve_safe_path(
+                    self.root, manifest_rel, allow_symlink_leaf=False, allow_symlink_dirs=False
+                )
+                if not os.path.lexists(safe_m):
+                    raw_bytes = None
+                elif not safe_m.is_file():
+                    read_err = f"{manifest_rel} is not a regular file"
+                else:
+                    raw_bytes = safe_m.read_bytes()
+            except (bc.PathSafetyError, OSError) as exc:
+                read_err = str(exc)
+
+        if read_err is not None:
+            self.manifest_status = {
+                "status": "invalid",
+                "template_version": None,
+                "modified_dist": [],
+                "missing_dist": [],
+                "suppressed": False,
+            }
+            self.add("engine_drift", "advisory", manifest_rel, f"Cannot read {manifest_rel}: {read_err}")
+            return
+
+        if raw_bytes is None:
+            self.manifest_status = {
+                "status": "unmanaged",
+                "template_version": None,
+                "modified_dist": [],
+                "missing_dist": [],
+                "suppressed": False,
+            }
+            self.add(
+                "engine_drift",
+                "advisory",
+                manifest_rel,
+                "No _meta/manifest.json installed (unmanaged workspace); automatic template upgrades require a manifest-backed release.",
+            )
+            return
+
+        try:
+            manifest = json.loads(raw_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as exc:
+            self.manifest_status = {
+                "status": "invalid",
+                "template_version": None,
+                "modified_dist": [],
+                "missing_dist": [],
+                "suppressed": False,
+            }
+            self.add("engine_drift", "advisory", manifest_rel, f"Cannot parse _meta/manifest.json: {exc}")
+            return
+
+        files = manifest.get("files") if isinstance(manifest, dict) else None
+        template_version = manifest.get("template_version") if isinstance(manifest, dict) else None
+        if not isinstance(files, dict) or not files:
+            self.manifest_status = {
+                "status": "invalid",
+                "template_version": template_version,
+                "modified_dist": [],
+                "missing_dist": [],
+                "suppressed": False,
+            }
+            self.add("engine_drift", "advisory", manifest_rel, "_meta/manifest.json missing valid 'files' mapping")
+            return
+
+        modified_dist: list[str] = []
+        missing_dist: list[str] = []
+        malformed_entries: list[str] = []
+
+        for rel_posix, entry in sorted(files.items()):
+            if not isinstance(rel_posix, str) or not isinstance(entry, dict):
+                malformed_entries.append(str(rel_posix))
+                continue
+            tier = entry.get("tier")
+            if tier not in ("dist", "shared"):
+                malformed_entries.append(rel_posix)
+                continue
+            expected_sha = entry.get("sha256")
+            if not isinstance(expected_sha, str) or not HEX64_RE.match(expected_sha):
+                malformed_entries.append(rel_posix)
+                continue
+            if tier == "shared":
+                expected_baselines = {
+                    "AGENTS.md": "_meta/baselines/AGENTS.md.base",
+                    "constraints.md": "_meta/baselines/constraints.md.base",
+                    "state/config.json": "_meta/baselines/state__config.json.base",
+                    ".gitignore": "_meta/baselines/gitignore.base",
+                }
+                baseline_ref = entry.get("baseline")
+                expected_base = expected_baselines.get(rel_posix)
+                base_entry = files.get(baseline_ref) if isinstance(baseline_ref, str) else None
+                if (
+                    expected_base is None
+                    or baseline_ref != expected_base
+                    or not isinstance(base_entry, dict)
+                    or base_entry.get("tier") != "dist"
+                    or base_entry.get("sha256") != expected_sha
+                ):
+                    malformed_entries.append(rel_posix)
+                continue
+            data_bytes: bytes | None = None
+            if self.staged_scope and self._candidate_index_modes is not None:
+                if rel_posix not in self._candidate_index_modes:
+                    missing_dist.append(rel_posix)
+                    continue
+                proc = bc.git_run(self.root, ["show", f":{rel_posix}"], read_only=True)
+                if proc.returncode != 0:
+                    missing_dist.append(rel_posix)
+                    continue
+                data_bytes = proc.stdout
+            else:
+                try:
+                    safe_p = bc.resolve_safe_path(
+                        self.root, rel_posix, allow_symlink_leaf=False, allow_symlink_dirs=False
+                    )
+                except bc.PathSafetyError:
+                    modified_dist.append(rel_posix)
+                    continue
+                if not safe_p.is_file():
+                    missing_dist.append(rel_posix)
+                    continue
+                try:
+                    data_bytes = safe_p.read_bytes()
+                except OSError:
+                    missing_dist.append(rel_posix)
+                    continue
+            actual_sha = hashlib.sha256(data_bytes).hexdigest()
+            if actual_sha != expected_sha:
+                modified_dist.append(rel_posix)
+
+        if malformed_entries:
+            self.manifest_status = {
+                "status": "invalid",
+                "template_version": template_version,
+                "modified_dist": sorted(set(modified_dist)),
+                "missing_dist": sorted(set(missing_dist)),
+                "suppressed": False,
+            }
+            self.add(
+                "engine_drift",
+                "advisory",
+                manifest_rel,
+                f"_meta/manifest.json contains {len(malformed_entries)} malformed entry/entries: {', '.join(malformed_entries[:5])}",
+            )
+            return
+
+        cfg_suppressed = bool(
+            isinstance(self.config, dict)
+            and isinstance(self.config.get("upgrade"), dict)
+            and self.config["upgrade"].get("suppress_engine_drift_advisory") is True
+        )
+        suppressed = self.suppress_engine_drift or cfg_suppressed
+        drifted = sorted(set(modified_dist) | set(missing_dist))
+        self.manifest_status = {
+            "status": "clean" if not drifted else "drifted",
+            "template_version": template_version,
+            "modified_dist": sorted(set(modified_dist)),
+            "missing_dist": sorted(set(missing_dist)),
+            "suppressed": suppressed,
+        }
+        if drifted and not suppressed:
+            preview = ", ".join(drifted[:5])
+            suffix = f" (+{len(drifted) - 5} more)" if len(drifted) > 5 else ""
+            self.add(
+                "engine_drift",
+                "advisory",
+                manifest_rel,
+                (
+                    f"{len(drifted)} manifest-owned core file(s) differ from template v{template_version}: "
+                    f"{preview}{suffix}. Custom edits are allowed, but /brain-upgrade will flag them as conflicts "
+                    "instead of auto-updating them (mute via state/config.json upgrade.suppress_engine_drift_advisory: true)."
+                ),
+            )
+
     def check_python_minimum(self) -> None:
         """Always enforce Python 3.11+ minimum in both --quick and --full modes."""
         if sys.version_info < bc.MIN_PYTHON_VERSION:
@@ -3349,6 +3550,7 @@ class HealthAuditor:
             self.check_secret_hygiene()
             self.check_harness_adapters()
             self.check_startup_context_budget()
+            self.check_manifest_engine_drift()
             if not self.portable_only:
                 self.check_search_wiring()
                 self.check_session_and_checkpoint_wiring()
@@ -3381,6 +3583,7 @@ class HealthAuditor:
             "search": self.search_status,
             "session_checkpoint": self.session_checkpoint_status,
             "dashboard": self.dashboard_status,
+            "manifest": self.manifest_status,
             "startup_bytes": self.startup_bytes,
             "counts": {
                 "blocking": len(blocking),
@@ -3474,6 +3677,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Resolve Markdown links, memory index, and lesson promotions strictly against the candidate Git index tree",
     )
+    parser.add_argument(
+        "--suppress-engine-drift",
+        action="store_true",
+        help="Suppress non-blocking advisory for locally modified manifest-owned core files",
+    )
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON report")
     return parser
 
@@ -3482,7 +3690,13 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     root = args.root.resolve() if args.root else bc.default_repo_root()
     mode = "full" if args.full else "quick"
-    auditor = HealthAuditor(root, mode=mode, release=args.release, staged_scope=args.staged_scope)
+    auditor = HealthAuditor(
+        root,
+        mode=mode,
+        release=args.release,
+        staged_scope=args.staged_scope,
+        suppress_engine_drift=args.suppress_engine_drift,
+    )
     report = auditor.run()
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))
