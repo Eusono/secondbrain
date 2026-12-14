@@ -1551,6 +1551,15 @@ def validate_config(data: Any) -> list[str]:
                 elif v is not None and not isinstance(v, str):
                     errors.append(f"credential_references[{idx}].{key_s} must be a string or null")
 
+    upgrade = data.get("upgrade")
+    if upgrade is not None:
+        if not isinstance(upgrade, dict):
+            errors.append("upgrade must be an object when present")
+        else:
+            suppress = upgrade.get("suppress_engine_drift_advisory")
+            if suppress is not None and not isinstance(suppress, bool):
+                errors.append("upgrade.suppress_engine_drift_advisory must be a boolean")
+
     return errors
 
 
@@ -1744,6 +1753,7 @@ def atomic_write_within_root(
     content: bytes,
     *,
     allowed_existing_bytes: Sequence[bytes | None] | None = None,
+    mode: int | None = None,
 ) -> None:
     """Atomically replace a regular file strictly inside `root_real` anchored to a `dir_fd` `O_NOFOLLOW` handle."""
     norm = normalize_rel_posix(rel_posix, strip_whitespace=False, normalize_separators=False)
@@ -1792,11 +1802,12 @@ def atomic_write_within_root(
     tmp_name: str | None = None
     try:
         _verify_existing(dir_fd)
+        create_mode = (mode & 0o777) if mode is not None else 0o644
         tfd: int | None = None
         for _ in range(16):
             cand = f".{leaf}.{secrets.token_hex(8)}.tmp"
             try:
-                tfd = os.open(cand, tmp_flags, 0o644, dir_fd=dir_fd)
+                tfd = os.open(cand, tmp_flags, create_mode, dir_fd=dir_fd)
                 tmp_name = cand
                 break
             except FileExistsError:
@@ -1808,6 +1819,8 @@ def atomic_write_within_root(
             written = 0
             while written < len(view):
                 written += os.write(tfd, view[written:])
+            if mode is not None and os.name != "nt" and hasattr(os, "fchmod"):
+                os.fchmod(tfd, mode & 0o777)
             os.fsync(tfd)
         finally:
             os.close(tfd)

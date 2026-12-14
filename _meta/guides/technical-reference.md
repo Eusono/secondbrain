@@ -78,7 +78,7 @@ All commands run from the repository root using Python 3.11+ (or pass `--root <p
 
 ## 4. Checkpoint Workflow, Safety Guarantees & Recovery
 
-Full operational steps live in [`skills/rituals/checkpoint.md`](../../skills/rituals/checkpoint.md) and [`skills/rituals/health.md`](../../skills/rituals/health.md).
+Full operational steps live in [`skills/rituals/checkpoint.md`](../../skills/rituals/checkpoint.md), [`skills/rituals/health.md`](../../skills/rituals/health.md), and [`skills/rituals/brain-upgrade.md`](../../skills/rituals/brain-upgrade.md).
 
 - **Checkpoint-only automated commits:** All automated commits to SecondBrain occur exclusively through `_meta/brain-checkpoint.py`. Explicitly authorized user Git operations remain permitted.
 - **Optional remote & local-only execution (`HC-05`, `HC-06`):** A Git remote is completely optional—every core SecondBrain capability works locally with zero configured remotes. Checkpointing never runs `git fetch`, `git pull`, `git rebase`, or `git push`.

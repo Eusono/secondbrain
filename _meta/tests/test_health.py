@@ -56,11 +56,13 @@ STARTER_FIXTURE_FILES = (
     "_meta/brain-checkpoint.py",
     "_meta/guides/assistant-setup.md",
     "_meta/brain-dashboard.py",
+    "_meta/brain-upgrade.py",
     "_meta/guides/getting-started.md",
     "_meta/guides/optional-integrations.md",
     "_meta/guides/technical-reference.md",
-    ".agents/skills/checkpoint/SKILL.md",
-    ".agents/skills/health/SKILL.md",
+    ".agents/skills/brain-checkpoint/SKILL.md",
+    ".agents/skills/brain-health/SKILL.md",
+    ".agents/skills/brain-upgrade/SKILL.md",
     "dashboard/.gitkeep",
     "lab/AGENTS.md",
     "lab/CLAUDE.md",
@@ -74,6 +76,7 @@ STARTER_FIXTURE_FILES = (
     "skills/lessons.md",
     "skills/rituals/checkpoint.md",
     "skills/rituals/health.md",
+    "skills/rituals/brain-upgrade.md",
     "state/config.json",
     "state/session-observations/.gitkeep",
     "state/session-reviews/.gitkeep",
@@ -403,14 +406,14 @@ class StarterHealthNegativeTests(unittest.TestCase):
             json.dumps({"workspace_id": other_id}),
             encoding="utf-8",
         )
-        (self.repo / ".agents/skills/health/SKILL.md").write_text("No frontmatter here\n", encoding="utf-8")
+        (self.repo / ".agents/skills/brain-health/SKILL.md").write_text("No frontmatter here\n", encoding="utf-8")
 
         blockers = self._blocking_checks()
         self.assertTrue(
             any(f["check"] == "portable_state_schema" and "Conflicting workspace_id" in str(f["message"]) for f in blockers)
         )
         self.assertTrue(
-            any(f["check"] == "harness_adapters" and f["path"] == ".agents/skills/health/SKILL.md" for f in blockers)
+            any(f["check"] == "harness_adapters" and f["path"] == ".agents/skills/brain-health/SKILL.md" for f in blockers)
         )
 
     def test_template_origin_emits_redacted_non_blocking_advisory(self) -> None:

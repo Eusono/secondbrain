@@ -1,5 +1,5 @@
 ---
-name: checkpoint
+name: brain-checkpoint
 description: Run the local-only SecondBrain checkpoint ritual to file durable state, dated events, lessons, memory updates, health checks, and a scoped local commit.
 ---
 

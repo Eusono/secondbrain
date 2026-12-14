@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "retrieval": {
+    "engine": "fts5",
+    "fallback": "direct",
+    "tokenizer": "unicode61",
+    "bm25_weights": {
+      "title": 4.0,
+      "heading": 2.5,
+      "body": 1.0,
+      "path": 1.5
+    },
+    "recency_mode": "none",
+    "exclude_paths": [
+      "dashboard/",
+      "state/session-reviews/",
+      "state/session-observations/",
+      "_templates/",
+      "_meta/tests/"
+    ],
+    "default_limit": 10
+  },
+  "checkpoint": {
+    "local_only": true,
+    "include_registered_areas": true,
+    "extra_allow_roots": [],
+    "deny_prefixes": [
+      "local/",
+      "scratch/",
+      "secrets/",
+      "transcripts/",
+      "personal/code/",
+      "work/code/",
+      "lab/code/",
+      ".git/",
+      ".omp/",
+      ".claude/",
+      ".gemini/",
+      ".cursor/"
+    ]
+  },
+  "remote_policy": {
+    "approval": "unconfigured",
+    "approved_remote_name": null,
+    "approved_remote_url": null,
+    "auto_remote_in_checkpoint": false,
+    "notes": "Checkpointing is always local-only. Remote sync is a separate owner-authorized action and must never target the public SecondBrain template repository."
+  },
+  "credential_references": []
+}
