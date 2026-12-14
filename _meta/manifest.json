@@ -162,7 +162,7 @@
     },
     "skills/rituals/brain-upgrade.md": {
       "mode": "0644",
-      "sha256": "26b36b08f9164962ef7313ae68064c1452cf152b241c46db7b20dcb978cdffbb",
+      "sha256": "ae4f235b6c12267db3fc3da35ecacb022958f684f7a72b7fc05e49bf64c26f7c",
       "tier": "dist"
     },
     "skills/rituals/checkpoint.md": {

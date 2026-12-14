@@ -11,8 +11,17 @@ Upgrade template-owned SecondBrain engine files (`_meta/`, `skills/rituals/`, `.
 
 ## Deterministic Upgrade Sequence
 
-1. **Obtain a local release directory (outside this repo):**
-   - Clone or unpack the target SecondBrain release into a separate directory (for example, `/tmp/secondbrain-v1.2.0` or a sibling clone). Do not point `--from` at this repository itself.
+1. **Obtain or check the upstream release directory (outside this repo):**
+   - **If the user supplied a local path** (for example, `/brain-upgrade from /path/to/secondbrain-release`), use that directory directly. Do not point `--from` at this repository itself.
+   - **If the user ran `/brain-upgrade` with no path:**
+     1. Read `_meta/manifest.json` in this repository to check the currently installed `template_version` (if missing, stop and explain that pre-manifest `v1.0.0` repos cannot auto-upgrade).
+     2. Shallow-clone the upstream template into a fresh temporary directory outside this repo (pass `--branch <tag>` if the user requested a specific version such as `v1.2.0`):
+        ```sh
+        TMP_UPSTREAM=$(mktemp -d /tmp/secondbrain-upstream-XXXXXX)
+        git clone --depth 1 https://github.com/Eusono/secondbrain.git "$TMP_UPSTREAM"
+        ```
+     3. Compare `"$TMP_UPSTREAM/_meta/manifest.json"` (`template_version`) against the local installed `template_version`. If the versions match and `--dry-run` shows zero pending updates, remove `"$TMP_UPSTREAM"` and report that the workspace is already up to date.
+     4. Remember to remove `"$TMP_UPSTREAM"` (`rm -rf "$TMP_UPSTREAM"`) once the upgrade and any `--diff-shared` review are complete.
 
 2. **Run a dry-run preview first (read-only):**
    ```sh
