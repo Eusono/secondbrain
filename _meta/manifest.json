@@ -99,6 +99,11 @@
       "sha256": "daceb15749485a44f88f26e547e887b34258765ba9b174bb32b7524cf08c7d26",
       "tier": "dist"
     },
+    "_meta/guides/upgrading.md": {
+      "mode": "0644",
+      "sha256": "8502e8476f11d527f5b31daa71c3cee48ec3b91bcd7216bae70d69042c3dfea0",
+      "tier": "dist"
+    },
     "_meta/session-ledger.py": {
       "mode": "0755",
       "sha256": "acf11f9d329c557a1bec003ba7a46742a21b408db36f5289a28631efa578c92b",
@@ -116,12 +121,12 @@
     },
     "_meta/tests/test_brain_upgrade.py": {
       "mode": "0755",
-      "sha256": "fe78ac85dddf64f53ea99b849cbbdcd5a24056114e7d1bb0b8aa1fd005719ed0",
+      "sha256": "8c5a1df71e60968a2efe4ccb2f9e773b04cdd61817f857d2436dd608b928e317",
       "tier": "dist"
     },
     "_meta/tests/test_checkpoint.py": {
       "mode": "0755",
-      "sha256": "03f8c203b68ae46db40793b3da5e8c5a2f291a16b894343d6c1d8272cb778741",
+      "sha256": "fbe4d8da61bd917b3431841b01c472fb943fe5c5ceb5da283d372450317d3199",
       "tier": "dist"
     },
     "_meta/tests/test_common.py": {
@@ -131,17 +136,17 @@
     },
     "_meta/tests/test_dashboard.py": {
       "mode": "0755",
-      "sha256": "ef8d974aa9f4f4c35e8241f99c47ba1a2e08a709f36e8ff266094a6dc033d79d",
+      "sha256": "8c38b03f3277427d506eb38af53a1e831501725364e46643e5805b881dd0058f",
       "tier": "dist"
     },
     "_meta/tests/test_health.py": {
       "mode": "0755",
-      "sha256": "a79e32f082a3281e72a8939e9fe22e69c34a4e74d8af2c9ba438439ea47afec6",
+      "sha256": "0fbae9df165dae244c689a52b8016bc922ff01a57b03feccbd19b94e57a6d146",
       "tier": "dist"
     },
     "_meta/tests/test_multi_machine_acceptance.py": {
       "mode": "0755",
-      "sha256": "7bd9eeddd8677163bd58e9ad1756c2128f747de204f5dee79ef1b4b5a54448ca",
+      "sha256": "4565ff12fd74d4d770c2ec300ea7a041a556edb67863ad1c1bf6dbcc7ced23c2",
       "tier": "dist"
     },
     "_meta/tests/test_search.py": {
@@ -151,7 +156,7 @@
     },
     "_meta/tests/test_session_ledger.py": {
       "mode": "0755",
-      "sha256": "4c0250bf040ba511b74804a15464ec8a7000760df9a5ca1c3c8a1a32bbf485d2",
+      "sha256": "05a61efb1bd319de42f6c12ebf47856f72a5889d4989e242bce204e5b2584e7e",
       "tier": "dist"
     },
     "constraints.md": {

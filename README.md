@@ -22,7 +22,7 @@ SecondBrain solves that by putting your working memory in plain Markdown files i
 | `personal/`, `work/`, `lab/` | Your topic areas, active projects, and dated session logs. |
 | `memory/` & `skills/` | Cross-cutting facts (`memory/MEMORY.md`), lessons learned, and reusable workflows. |
 | `state/` & `dashboard/` | Repo config, session review receipts, and a static offline HTML snapshot (`dashboard/index.html`). |
-| `_meta/` | Local Python stdlib tools (`brain-search.py`, `brain-health.py`, `brain-checkpoint.py`, `brain-dashboard.py`) and guides. |
+| `_meta/` | Local Python stdlib tools (`brain-search.py`, `brain-health.py`, `brain-checkpoint.py`, `brain-dashboard.py`, `brain-upgrade.py`) and guides. |
 
 ## Getting started
 
@@ -60,12 +60,13 @@ Your AI provider's data-handling policies still apply to anything you send throu
 
 - [Getting Started](_meta/guides/getting-started.md)
 - [Assistant Setup](_meta/guides/assistant-setup.md)
+- [Upgrading](_meta/guides/upgrading.md)
 - [Optional Integrations](_meta/guides/optional-integrations.md)
 - [Technical Reference](_meta/guides/technical-reference.md)
 
 ## Compatibility
 
-Validated on Apple Silicon macOS with Python 3.11 and 3.15. Linux and Windows have not been validated yet.
+Validated on Apple Silicon macOS and Linux with Python 3.11+. Native Windows is currently unsupported without WSL.
 
 ## In Flight
 

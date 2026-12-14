@@ -82,6 +82,7 @@ STARTER_FILES: tuple[str, ...] = (
     "_meta/guides/getting-started.md",
     "_meta/guides/optional-integrations.md",
     "_meta/guides/technical-reference.md",
+    "_meta/guides/upgrading.md",
     ".agents/skills/brain-checkpoint/SKILL.md",
     ".agents/skills/brain-health/SKILL.md",
     ".agents/skills/brain-upgrade/SKILL.md",
