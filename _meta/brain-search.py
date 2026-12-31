@@ -38,6 +38,11 @@ if str(META_DIR) not in sys.path:
 
 import brain_common as bc  # noqa: E402
 
+if os.name == "nt":
+    from brain_search_windows import open_regular as _open_search_file
+else:
+    _open_search_file = bc.open_regular_within_root
+
 INDEX_SCHEMA_VERSION = 2
 PARSER_VERSION = 3
 DB_REL_PATH = "local/brain-search.db"
@@ -327,6 +332,18 @@ def _collect_corpus_stats(
         by_parent.setdefault(parent_rel, []).append((rel, leaf))
 
     stats: list[CorpusStat] = []
+    if os.name == "nt":
+        for rel in sorted(rel for siblings in by_parent.values() for rel, _ in siblings):
+            try:
+                fd, st = _open_search_file(root_real, rel)
+            except (bc.PathSafetyError, FileNotFoundError, IsADirectoryError, NotADirectoryError):
+                continue
+            except OSError as exc:
+                raise SearchError(f"Cannot stat searchable file '{rel}': {exc}") from exc
+            os.close(fd)
+            stats.append(CorpusStat(rel, st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_dev, st.st_ino))
+        return stats, inv
+
     for parent_rel in sorted(by_parent.keys()):
         try:
             dir_fd = bc.open_dir_within_root(root_real, parent_rel)
@@ -364,13 +381,10 @@ def _collect_corpus_stats(
 
 
 def _read_corpus_file(root_real: Path, rel_posix: str) -> CorpusFile | None:
-    """Open and read a searchable Markdown file strictly within `root_real` via `dir_fd` + `O_NOFOLLOW`.
-
-    Returns None if the file vanished or was replaced by a symlink between inventory and open.
-    """
+    """Read a workspace Markdown file, skipping vanished files and rejected links."""
     try:
-        fd, st = bc.open_regular_within_root(root_real, rel_posix)
-    except (bc.PathSafetyError, FileNotFoundError):
+        fd, st = _open_search_file(root_real, rel_posix)
+    except (bc.PathSafetyError, FileNotFoundError, IsADirectoryError, NotADirectoryError):
         return None
     except OSError as exc:
         raise SearchError(f"Cannot read searchable file '{rel_posix}': {exc}") from exc
@@ -1565,7 +1579,7 @@ def search_direct_corpus(
     area: str | None,
     limit: int,
 ) -> list[dict[str, Any]]:
-    """Deterministic direct-file search using the exact same `dir_fd` safe files and Unicode matching."""
+    """Deterministic direct-file search with guarded file access and Unicode matching."""
     if not pq.units and not pq.subterms:
         return []
 
@@ -1876,6 +1890,8 @@ def perform_search(
 
     if requested_engine == "direct":
         return _run_direct(None)
+    if os.name == "nt":
+        return _run_direct("windows_index_locking_unavailable")
     if not fts5_available:
         return _run_direct("fts5_unavailable")
 

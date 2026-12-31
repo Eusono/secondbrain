@@ -833,7 +833,11 @@ def _materialize_committed_head(
             if not cand_target.is_relative_to(stage_real):
                 committed_unsafe.append(rel)
                 continue
-            os.symlink(target, dst)
+            if os.name != "nt":
+                os.symlink(target, dst)
+            # Symlinks are excluded from the source inventory. On Windows leave
+            # them absent rather than requiring symlink privileges or treating a
+            # Git placeholder as a regular knowledge file.
         else:
             dst.write_bytes(raw)
             if mode == "100755":

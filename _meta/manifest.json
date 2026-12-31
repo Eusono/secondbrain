@@ -51,22 +51,22 @@
     },
     "_meta/brain-checkpoint.py": {
       "mode": "0755",
-      "sha256": "764896a5a9524507d9d5e7cac8796553c43128309fcb0ab1deb2827bdfa6fa96",
+      "sha256": "a58039865e753797c98d85eabb3d1242ac090c7887d3826bc520e8aafb633091",
       "tier": "dist"
     },
     "_meta/brain-dashboard.py": {
       "mode": "0755",
-      "sha256": "38672b5fc732e39d6ab183d91900177836e5379a03c7dcc5a683dc48488e2836",
+      "sha256": "f99b09acb46a1c1e8f903cf2a1ceff134bde8b94156080e2e260aff98e87283e",
       "tier": "dist"
     },
     "_meta/brain-health.py": {
       "mode": "0755",
-      "sha256": "b050735c929067019f6c62fd6fd66d1d0b51700941a67c4cd294bb29858ecf4f",
+      "sha256": "806c7ee61cbd9a7b771521df0c7290318f44176171957c4771fa5a8b235c29bb",
       "tier": "dist"
     },
     "_meta/brain-search.py": {
       "mode": "0755",
-      "sha256": "dec9045569e9aafcfa7fc7a0a36ad94c734e9f4e9173836a0bda10be9832d659",
+      "sha256": "191caef45d19627a45674633e5feb8ea9afbb178df60e0879673be913bf6c014",
       "tier": "dist"
     },
     "_meta/brain-upgrade.py": {
@@ -76,7 +76,17 @@
     },
     "_meta/brain_common.py": {
       "mode": "0755",
-      "sha256": "19056723bd0dcc1836dc418a56659714e60c4a8a1baf45b214ff09a8d77b3f89",
+      "sha256": "662f173264705a9b2a5c6a47c3ec7c57e64f0955077d9f93ffd73bb875c3500f",
+      "tier": "dist"
+    },
+    "_meta/brain_process_windows.py": {
+      "mode": "0644",
+      "sha256": "c4a687aeeed1f84beae6018f2f10be7917bc4267d1d2ae6df9381352e4b76f6b",
+      "tier": "dist"
+    },
+    "_meta/brain_search_windows.py": {
+      "mode": "0644",
+      "sha256": "70f5c998f84fc3b0572a702e992ba4b48d9050b9f01ad234fee9194582d6586b",
       "tier": "dist"
     },
     "_meta/guides/assistant-setup.md": {
@@ -96,7 +106,7 @@
     },
     "_meta/guides/technical-reference.md": {
       "mode": "0644",
-      "sha256": "daceb15749485a44f88f26e547e887b34258765ba9b174bb32b7524cf08c7d26",
+      "sha256": "91eaea35c55ba51686cd1ac09c6ac7ae0b67e7ec9ae1df26bac6736f0cb558f6",
       "tier": "dist"
     },
     "_meta/guides/upgrading.md": {
@@ -106,7 +116,7 @@
     },
     "_meta/session-ledger.py": {
       "mode": "0755",
-      "sha256": "acf11f9d329c557a1bec003ba7a46742a21b408db36f5289a28631efa578c92b",
+      "sha256": "6da9d8d6332337969f37f27d76172c57fbe078a84c5f90ea24d651e1e4287592",
       "tier": "dist"
     },
     "_meta/tests/__init__.py": {
@@ -126,7 +136,7 @@
     },
     "_meta/tests/test_checkpoint.py": {
       "mode": "0755",
-      "sha256": "fbe4d8da61bd917b3431841b01c472fb943fe5c5ceb5da283d372450317d3199",
+      "sha256": "bf9ec5e6c4cff7eb5178a84030107179c8afa5cd1357670e5045a0a87f676e09",
       "tier": "dist"
     },
     "_meta/tests/test_common.py": {
@@ -154,9 +164,14 @@
       "sha256": "f3cbfaba9a086f24a8d33d1287c8e61ff3974a5c373208051c4395d798e47d19",
       "tier": "dist"
     },
+    "_meta/tests/test_search_windows.py": {
+      "mode": "0644",
+      "sha256": "01585fc6448cb2915abfc7b119576100bcc43afa628469dfa01868d1683d876f",
+      "tier": "dist"
+    },
     "_meta/tests/test_session_ledger.py": {
       "mode": "0755",
-      "sha256": "05a61efb1bd319de42f6c12ebf47856f72a5889d4989e242bce204e5b2584e7e",
+      "sha256": "4f20d100ef66773ab71d8d16ee39390e96de5b2df74cbd25cf02c28806976638",
       "tier": "dist"
     },
     "constraints.md": {

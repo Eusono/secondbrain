@@ -86,6 +86,7 @@ STARTER_FILES = (
     "_meta/brain_common.py",
     "_meta/brain-health.py",
     "_meta/brain-search.py",
+    "_meta/brain_search_windows.py",
     "_meta/session-ledger.py",
     "_meta/brain-checkpoint.py",
     "_meta/brain-dashboard.py",
@@ -271,6 +272,50 @@ class SessionCorrectnessTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self._td.cleanup()
+
+    @unittest.skipUnless(os.name == "nt", "requires Windows locks and junctions")
+    def test_windows_lock_contention_and_junction_rejection(self) -> None:
+        lock = self.repo / "local/locks/session-bindings.lock"
+        child = (
+            "import sys; from pathlib import Path; import brain_common as bc\n"
+            "try:\n"
+            "    with bc.FileLock(Path(sys.argv[1]), timeout_seconds=0.1, shared=sys.argv[2] == 'shared'): pass\n"
+            "except bc.LockError as exc:\n"
+            "    if str(exc).startswith('Timed out'): sys.exit(42)\n"
+            "    raise\n"
+        )
+        args = [sys.executable, "-c", child, str(lock)]
+
+        def child_result(mode: str) -> int:
+            return subprocess.run([*args, mode], cwd=REPO_ROOT / "_meta", timeout=10).returncode
+
+        with bc.FileLock(lock, shared=True):
+            self.assertEqual(child_result("shared"), 0)
+            self.assertEqual(child_result("exclusive"), 42)
+        with bc.FileLock(lock):
+            self.assertEqual(child_result("shared"), 42)
+            self.assertEqual(child_result("exclusive"), 42)
+        self.assertEqual(child_result("exclusive"), 0)
+
+        sid = "01a00001-aaaa-4000-8000-000000000001"
+        self.bucket.rmdir()
+        outside = self.base / "outside"
+        outside.mkdir()
+        _write_omp_transcript(outside, "outside.jsonl", session_id=sid, cwd=self.repo, messages=["outside"])
+        subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(self.bucket), str(outside)],
+                       check=True, capture_output=True)
+        discovery = sl.discover_omp_sessions(self.repo, omp_sessions_dir=self.store, env={})
+        self.assertNotIn(sid, discovery.sessions)
+        self.assertTrue(any("Rejected unsafe symlink workspace bucket" in msg for msg in discovery.warnings))
+
+        alias = self.base / "store-junction"
+        subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(alias), str(self.store)],
+                       check=True, capture_output=True)
+        for unsafe_store in (alias, alias / self.bucket.name):
+            with self.subTest(unsafe_store=unsafe_store):
+                report = sl.discover_omp_sessions(self.repo, omp_sessions_dir=unsafe_store, env={})
+                self.assertEqual(report.store_status, "unsafe_symlink_store")
+                self.assertFalse(report.sessions)
 
     def test_timestamp_isolation_and_acknowledging_b_leaves_a_pending(self) -> None:
         ws_id, _ = bc.ensure_workspace_identity(self.repo)
@@ -1143,8 +1188,14 @@ class PortableReviewStateAndReconciliationTests(unittest.TestCase):
         self.assertNotIn(sid, disc_passive.sessions)
 
         # 3. Fail closed on symlink transcript, mismatched expected_session_id, or tampered prefix!
-        sym_tr = self.base / "sym_restored.jsonl"
-        sym_tr.symlink_to(tr_path)
+        if os.name == "nt":
+            alias = self.base / "junction_restored"
+            subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(alias), str(tr_path.parent)],
+                           check=True, capture_output=True)
+            sym_tr = alias / tr_path.name
+        else:
+            sym_tr = self.base / "sym_restored.jsonl"
+            sym_tr.symlink_to(tr_path)
         with self.assertRaises(bc.BrainError):
             sl.rebind_cross_root_transcript(self.repo, sym_tr, expected_session_id=sid)
         with self.assertRaises(bc.BrainError):

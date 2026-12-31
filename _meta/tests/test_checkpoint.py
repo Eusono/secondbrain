@@ -87,6 +87,8 @@ STARTER_FILES = (
     "_templates/project.md",
     "_templates/runbook.md",
     "_meta/brain_common.py",
+    "_meta/brain_process_windows.py",
+    "_meta/brain_search_windows.py",
     "_meta/brain-health.py",
     "_meta/brain-search.py",
     "_meta/session-ledger.py",
@@ -131,14 +133,24 @@ def _create_repo(dst: Path) -> Path:
         src = REPO_ROOT / rel
         target = dst / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        if src.is_symlink():
+        if src.is_symlink() and os.name == "nt":
+            target.write_bytes(os.readlink(src).encode("utf-8"))
+        elif src.is_symlink():
             target.symlink_to(os.readlink(src))
         else:
             shutil.copy2(src, target)
     _git(dst, "init", "-q", "-b", "main")
     _git(dst, "config", "user.name", "Test User")
     _git(dst, "config", "user.email", "test@example.invalid")
+    if os.name == "nt":
+        _git(dst, "config", "core.symlinks", "false")
+        _git(dst, "config", "core.autocrlf", "true")
     _git(dst, "add", "--", *STARTER_FILES)
+    if os.name == "nt":
+        for rel in STARTER_FILES:
+            if Path(rel).name in ("CLAUDE.md", "GEMINI.md"):
+                oid = _git(dst, "hash-object", "-w", "--no-filters", "--", rel).stdout.strip()
+                _git(dst, "update-index", "--cacheinfo", "120000", oid, rel)
     _git(dst, "commit", "-q", "-m", "chore(test): synthetic starter snapshot")
     return dst.resolve()
 
@@ -177,6 +189,24 @@ class CheckpointTransactionTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self._td.cleanup()
+
+    @unittest.skipUnless(os.name == "nt", "requires native Windows junctions")
+    def test_windows_checkpoint_rejects_unsafe_replacement(self) -> None:
+        target = self.repo / "work" / "snapshot.md"
+        target.write_bytes(b"existing\r\n")
+        with self.assertRaisesRegex(bc.PathSafetyError, "Concurrent modification"):
+            bc.atomic_write_within_root(self.repo, "work/snapshot.md", b"new\n",
+                                        allowed_existing_bytes=(b"existing\n",))
+        self.assertEqual(target.read_bytes(), b"existing\r\n")
+
+        outside = self.base / "outside"
+        outside.mkdir()
+        junction = self.repo / "work" / "junction"
+        subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(junction), str(outside)],
+                       check=True, capture_output=True)
+        with self.assertRaisesRegex(bc.PathSafetyError, "Reparse point"):
+            bc.atomic_write_within_root(self.repo, "work/junction/file.md", b"new\n")
+        self.assertFalse((outside / "file.md").exists())
 
     def test_successful_two_commit_batch_frozen_boundary_and_unrelated_work_protection(self) -> None:
         sid1 = "01b00001-1111-4000-8000-000000000001"
@@ -231,7 +261,7 @@ class CheckpointTransactionTests(unittest.TestCase):
         self.assertTrue(res["ok"], msg=res)
         self.assertIsNotNone(res["commit_k"])
         self.assertIsNotNone(res["commit_r"])
-        self.assertIsNotNone(res["commit_d"])
+        self.assertIsNotNone(res["commit_d"], msg=res)
         self.assertEqual(res["remote_operations"], 0)
         self.assertEqual(res["dashboard_status"], "committed")
         self.assertTrue((self.repo / bc.DASHBOARD_REL_PATH).is_file())
@@ -2616,6 +2646,88 @@ class CheckpointTransactionTests(unittest.TestCase):
         self.assertEqual(_git(self.repo, "rev-parse", "refs/heads/other").stdout.strip(), tip_before_e2e)
         self.assertEqual(list((self.repo / bc.CHECKPOINT_JOURNAL_REL_DIR).glob("*.json")), [])
 
+    @unittest.skipUnless(os.name == "nt", "requires Windows process handles")
+    def test_windows_stalled_ref_hook_releases_locks(self) -> None:
+        import ctypes
+        from ctypes import wintypes
+        import shlex
+        import time
+        from unittest.mock import patch
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        open_process = kernel.OpenProcess
+        open_process.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        open_process.restype = wintypes.HANDLE
+        wait_process = kernel.WaitForSingleObject
+        wait_process.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+        wait_process.restype = wintypes.DWORD
+        close_handle = kernel.CloseHandle
+        close_handle.argtypes = (wintypes.HANDLE,)
+        close_handle.restype = wintypes.BOOL
+
+        tip = _git(self.repo, "rev-parse", "HEAD").stdout.strip()
+        tree = _git(self.repo, "rev-parse", "HEAD^{tree}").stdout.strip()
+        candidate = _git(self.repo, "commit-tree", tree, "-p", tip, "-m", "stalled hook fixture").stdout.strip()
+        pid_file = self.base / "hook.pid"
+        sleeper = self.base / "stall.py"
+        sleeper.write_text(
+            "import os, sys, time\nfrom pathlib import Path\n"
+            "Path(sys.argv[1]).write_text(str(os.getpid()), encoding='ascii')\ntime.sleep(60)\n",
+            encoding="utf-8",
+        )
+        command = " ".join(shlex.quote(Path(arg).as_posix()) for arg in (sys.executable, sleeper, pid_file))
+        hook = self.repo / ".git/hooks/reference-transaction"
+        hook.write_bytes(f'#!/bin/sh\nif [ "$1" = prepared ]; then exec {command}; fi\n'.encode())
+        read_line = ckpt._read_pipe_line_bounded
+        unrelated = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            for publish in (False, True):
+                with self.subTest(publish=publish):
+                    pid_file.unlink(missing_ok=True)
+                    calls = 0
+                    handle = None
+
+                    def stop_after_hook_starts(fd, buf, timeout_sec=10.0):
+                        nonlocal calls, handle
+                        calls += 1
+                        if calls != 2:
+                            return read_line(fd, buf, timeout_sec)
+                        deadline = time.monotonic() + 10
+                        while time.monotonic() < deadline:
+                            try:
+                                pid = pid_file.read_text(encoding="ascii")
+                            except FileNotFoundError:
+                                pid = ""
+                            if pid.isdecimal():
+                                handle = open_process(0x100000, False, int(pid))  # SYNCHRONIZE
+                                self.assertTrue(handle, "Expected a live hook process")
+                                return read_line(fd, buf, 0.05)
+                            time.sleep(0.02)
+                        self.fail("Reference transaction hook did not start")
+
+                    try:
+                        with patch.object(ckpt, "_read_pipe_line_bounded", stop_after_hook_starts):
+                            if publish:
+                                ok, detail = ckpt._publish_branch_cas(self.repo, "refs/heads/main", candidate,
+                                                                      tip, "stalled hook fixture")
+                            else:
+                                with ckpt._locked_verified_branch_tip(self.repo, "refs/heads/main", tip) as result:
+                                    ok, detail, _ = result
+                        self.assertFalse(ok)
+                        self.assertIn("handshake_timeout", detail)
+                        self.assertTrue(handle)
+                        self.assertEqual(wait_process(handle, 2000), 0, "Hook process survived cleanup")
+                        self.assertEqual(list((self.repo / ".git").rglob("*.lock")), [])
+                        self.assertEqual(_git(self.repo, "rev-parse", "HEAD").stdout.strip(), tip)
+                        self.assertIsNone(unrelated.poll(), "Unrelated process was terminated")
+                    finally:
+                        if handle:
+                            close_handle(handle)
+        finally:
+            unrelated.terminate()
+            unrelated.wait(timeout=5)
+
+    @unittest.skipUnless(os.name == "posix", "requires POSIX process group signals")
     def test_fix5_stalled_hook_ignoring_sigterm_cleaned_up_without_touching_unrelated(self) -> None:
         tip = _git(self.repo, "rev-parse", "HEAD").stdout.strip()
         tree_oid = _git(self.repo, "rev-parse", "HEAD^{tree}").stdout.strip()

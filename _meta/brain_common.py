@@ -1341,6 +1341,9 @@ def open_regular_within_root(root_real: Path, rel_posix: str) -> tuple[int, os.s
 
     Returns `(fd, fstat_result)`. Caller must close `fd`.
     """
+    if os.name == "nt":
+        from brain_search_windows import open_regular
+        return open_regular(root_real, rel_posix)
     norm = normalize_rel_posix(rel_posix, strip_whitespace=False, normalize_separators=False)
     slash_idx = norm.rfind("/")
     parent_rel = norm[:slash_idx] if slash_idx != -1 else ""
@@ -1377,6 +1380,10 @@ def open_regular_nofollow_path(path: Path) -> tuple[int, os.stat_result]:
     standard root firmlinks (`/tmp -> private/tmp`, `/var -> private/var`, `/etc -> private/etc`) at depth 0.
     Caller must close the returned file descriptor.
     """
+    if os.name == "nt":
+        from brain_search_windows import open_regular
+        absolute = path.absolute()
+        return open_regular(Path(absolute.anchor), "/".join(absolute.parts[1:]), share_write=True)
     raw_str = os.path.abspath(str(path))
     if "\x00" in raw_str:
         raise PathSafetyError("NUL byte rejected in path")
@@ -1755,8 +1762,12 @@ def atomic_write_within_root(
     allowed_existing_bytes: Sequence[bytes | None] | None = None,
     mode: int | None = None,
 ) -> None:
-    """Atomically replace a regular file strictly inside `root_real` anchored to a `dir_fd` `O_NOFOLLOW` handle."""
+    """Atomically replace a regular file inside `root_real` with guarded file access."""
     norm = normalize_rel_posix(rel_posix, strip_whitespace=False, normalize_separators=False)
+    if os.name == "nt":
+        from brain_search_windows import atomic_write_bytes
+        atomic_write_bytes(root_real / norm, content, allowed_existing_bytes=allowed_existing_bytes)
+        return
     slash_idx = norm.rfind("/")
     parent_rel = norm[:slash_idx] if slash_idx != -1 else ""
     leaf = norm[slash_idx + 1 :] if slash_idx != -1 else norm
@@ -1842,6 +1853,10 @@ def atomic_write_within_root(
 
 def atomic_write_text(path: Path, text: str) -> None:
     """Atomically replace `path` on the same filesystem with fsync."""
+    if os.name == "nt":
+        from brain_search_windows import atomic_write_bytes
+        atomic_write_bytes(path.absolute(), text.encode("utf-8"))
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
     tmp_path = Path(tmp_name)
@@ -1860,7 +1875,7 @@ def atomic_write_text(path: Path, text: str) -> None:
         raise
 
 class FileLock:
-    """POSIX `flock` lock (exclusive or shared) on a sibling lock file under `local/locks/`."""
+    """Exclusive or shared OS lock on a sibling lock file under `local/locks/`."""
 
     def __init__(
         self,
@@ -1876,7 +1891,27 @@ class FileLock:
         self.shared = shared
         self._fd: int | None = None
 
+    def _acquire_windows(self) -> None:
+        from brain_search_windows import open_lock, try_lock
+        try:
+            fd = open_lock(self.lock_path.absolute())
+        except (OSError, PathSafetyError) as exc:
+            raise LockError(f"Cannot open lock file {self.lock_path}: {exc}") from exc
+        deadline = time.monotonic() + self.timeout_seconds
+        try:
+            while not try_lock(fd, shared=self.shared):
+                if time.monotonic() >= deadline:
+                    raise LockError(f"Timed out waiting for lock {self.lock_path}")
+                time.sleep(self.poll_seconds)
+        except BaseException:
+            os.close(fd)
+            raise
+        self._fd = fd
+
     def acquire(self) -> None:
+        if os.name == "nt":
+            self._acquire_windows()
+            return
         if fcntl is None:  # pragma: no cover
             raise UnsupportedPlatformError("POSIX fcntl file locking is unavailable on this platform")
         try:

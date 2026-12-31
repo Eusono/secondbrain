@@ -46,14 +46,16 @@ All commands run from the repository root using Python 3.11+ (or pass `--root <p
   ```sh
   python3 _meta/brain-search.py "<query>" [--area work] [--limit 10] [--json] [--rebuild] [--status]
   ```
-  Automatically builds and incrementally maintains `local/brain-search.db` (SQLite FTS5) and falls back automatically to deterministic direct-file search if FTS5 is unavailable.
+  Automatically builds and incrementally maintains `local/brain-search.db` (SQLite FTS5) on supported POSIX hosts. Native Windows uses read-only direct-file search on local drives without creating the index.
 - **Session ledger inspection, boundary capture, and explicit cross-root rebinding:**
+  These commands support native Windows on local NTFS drives.
   ```sh
   python3 _meta/session-ledger.py status [--json]
   python3 _meta/session-ledger.py capture [--json]
   python3 _meta/session-ledger.py rebind --transcript <path> [--session-id <id>] [--json]
   ```
 - **Deterministic local checkpoint and recovery:**
+  On Windows, use Git for Windows with `git hook run` support and a checkout on a local NTFS drive. Symlink privileges are not required for standard `core.symlinks=false` checkouts. Checkpointing remains local-only.
   ```sh
   python3 _meta/brain-checkpoint.py --status [--json]
   python3 _meta/brain-checkpoint.py --dry-run --path <file>... -m "<msg>" [--json]

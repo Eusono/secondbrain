@@ -36,7 +36,7 @@ import sys
 import tempfile
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
@@ -458,7 +458,11 @@ def _read_pipe_line_bounded(fd: int, read_buf: bytearray, timeout_sec: float = 1
         if remaining <= 0:
             return None
         try:
-            ready, _, _ = select.select([fd], [], [], remaining)
+            if os.name == "nt":
+                from brain_process_windows import pipe_ready
+                ready = pipe_ready(fd, remaining)
+            else:
+                ready, _, _ = select.select([fd], [], [], remaining)
         except (OSError, ValueError):
             return None
         if not ready:
@@ -489,6 +493,7 @@ def _cleanup_ref_tx_process(
     *,
     send_abort: bool,
     wait_grace: float,
+    stop_hook_children: Callable[[], None] | None = None,
 ) -> None:
     """Bounded cleanup of a checkpoint-owned `git update-ref --stdin` process group.
 
@@ -521,6 +526,13 @@ def _cleanup_ref_tx_process(
         try:
             proc.wait(timeout=wait_grace)
         except subprocess.TimeoutExpired:
+            if stop_hook_children is not None:
+                stop_hook_children()
+                try:
+                    proc.wait(timeout=3.0)
+                    return
+                except subprocess.TimeoutExpired:
+                    pass
             sent_sigterm = True
             if pgid is not None:
                 try:
@@ -582,6 +594,16 @@ def _cleanup_ref_tx_process(
                 time.sleep(0.02)
 
 
+def _start_ref_transaction(resources: contextlib.ExitStack, root: Path, stderr: Any, *args: str):
+    command = ["git", "-C", str(root), "update-ref", "--stdin", *args]
+    options = dict(stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr,
+                   env=_ref_tx_env(), bufsize=0)
+    if os.name == "nt":
+        from brain_process_windows import owned_process
+        return resources.enter_context(owned_process(command, **options))
+    return subprocess.Popen(command, start_new_session=True, **options), None
+
+
 @contextlib.contextmanager
 def _locked_verified_branch_tip(
     root: Path,
@@ -596,16 +618,13 @@ def _locked_verified_branch_tip(
     if not expected_tip:
         yield False, "missing_expected_tip", None
         return
-    stderr_tmp = tempfile.TemporaryFile(mode="w+b")
-    proc = subprocess.Popen(
-        ["git", "-C", str(root), "update-ref", "--stdin"],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=stderr_tmp,
-        env=_ref_tx_env(),
-        bufsize=0,
-        start_new_session=True,
-    )
+    resources = contextlib.ExitStack()
+    try:
+        stderr_tmp = resources.enter_context(tempfile.TemporaryFile(mode="w+b"))
+        proc, stop_hook_children = _start_ref_transaction(resources, root, stderr_tmp)
+    except BaseException:
+        resources.close()
+        raise
     read_buf = bytearray()
     handshake_ok = False
     try:
@@ -643,11 +662,11 @@ def _locked_verified_branch_tip(
             return
         yield True, "verified", live_tip
     finally:
-        _cleanup_ref_tx_process(proc, send_abort=handshake_ok, wait_grace=2.0 if handshake_ok else 0.1)
         try:
-            stderr_tmp.close()
-        except OSError:
-            pass
+            _cleanup_ref_tx_process(proc, send_abort=handshake_ok, wait_grace=2.0 if handshake_ok else 0.1,
+                                    stop_hook_children=stop_hook_children)
+        finally:
+            resources.close()
 
 def _verify_final_post_bindings(
     root: Path,
@@ -735,20 +754,26 @@ def _hook_subprocess_env(root: Path, *, iso_index: Path | None = None) -> dict[s
     return env
 
 
+def _invoke_hook(root: Path, hook: Path, args: Sequence[str], env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    if os.name != "nt":
+        return subprocess.run([str(hook), *args], cwd=root, env=env, capture_output=True,
+                              text=True, timeout=30, check=False)
+    from brain_process_windows import owned_process
+    command = ["git", "-C", str(root), "hook", "run", hook.name]
+    if args:
+        command.extend(("--", *args))
+    with owned_process(command, cwd=root, env=env, stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, text=True) as (proc, _):
+        stdout, stderr = proc.communicate(timeout=30)
+        return subprocess.CompletedProcess(command, proc.returncode, stdout, stderr)
+
+
 def _run_pre_commit_hook(root: Path, iso_index: Path) -> None:
     hook = _find_executable_hook(root, "pre-commit")
     if hook is None:
         return
     env = _hook_subprocess_env(root, iso_index=iso_index)
-    proc = subprocess.run(
-        [str(hook)],
-        cwd=str(root),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
+    proc = _invoke_hook(root, hook, (), env)
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "").strip()
         raise CheckpointError(f"pre-commit hook rejected checkpoint (exit {proc.returncode}): {detail}")
@@ -767,28 +792,12 @@ def _run_message_hooks(root: Path, message: str, iso_index: Path) -> str:
         msg_path = Path(tf.name)
     try:
         if prep is not None:
-            proc = subprocess.run(
-                [str(prep), str(msg_path), "message"],
-                cwd=str(root),
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=False,
-            )
+            proc = _invoke_hook(root, prep, (str(msg_path), "message"), env)
             if proc.returncode != 0:
                 detail = (proc.stderr or proc.stdout or "").strip()
                 raise CheckpointError(f"prepare-commit-msg hook failed (exit {proc.returncode}): {detail}")
         if cmsg is not None:
-            proc = subprocess.run(
-                [str(cmsg), str(msg_path)],
-                cwd=str(root),
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=False,
-            )
+            proc = _invoke_hook(root, cmsg, (str(msg_path),), env)
             if proc.returncode != 0:
                 detail = (proc.stderr or proc.stdout or "").strip()
                 raise CheckpointError(f"commit-msg hook rejected message (exit {proc.returncode}): {detail}")
@@ -805,15 +814,7 @@ def _run_post_commit_hook(root: Path) -> str | None:
     if hook is None:
         return None
     env = _hook_subprocess_env(root)
-    proc = subprocess.run(
-        [str(hook)],
-        cwd=str(root),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
+    proc = _invoke_hook(root, hook, (), env)
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "").strip()
         return f"post-commit hook exited {proc.returncode}: {detail}"
@@ -1365,16 +1366,13 @@ def _publish_branch_cas(
         return False, f"Active HEAD moved concurrently (expected '{branch_ref}', got '{cur_sym}')"
 
     expected_is_unborn = bool(expected_old_oid) and set(expected_old_oid) == {"0"}
-    stderr_tmp = tempfile.TemporaryFile(mode="w+b")
-    proc = subprocess.Popen(
-        ["git", "-C", str(root), "update-ref", "--stdin", "-m", reflog_msg],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=stderr_tmp,
-        env=_ref_tx_env(),
-        bufsize=0,
-        start_new_session=True,
-    )
+    resources = contextlib.ExitStack()
+    try:
+        stderr_tmp = resources.enter_context(tempfile.TemporaryFile(mode="w+b"))
+        proc, stop_hook_children = _start_ref_transaction(resources, root, stderr_tmp, "-m", reflog_msg)
+    except BaseException:
+        resources.close()
+        raise
     read_buf = bytearray()
     handshake_ok = False
     commit_sent = False
@@ -1398,7 +1396,7 @@ def _publish_branch_cas(
             out1 = _read_pipe_line_bounded(out_fd, read_buf)
             out2 = _read_pipe_line_bounded(out_fd, read_buf) if out1 == "start: ok" else None
         if out1 != "start: ok" or out2 != "prepare: ok":
-            _cleanup_ref_tx_process(proc, send_abort=False, wait_grace=0.1)
+            _cleanup_ref_tx_process(proc, send_abort=False, wait_grace=0.1, stop_hook_children=stop_hook_children)
             cleaned_up = True
             err_txt = _read_stderr()
             reason = "handshake_timeout" if (out1 is None or out2 is None) else (err_txt or out2 or out1 or f"update-ref exit {proc.returncode}")
@@ -1429,7 +1427,8 @@ def _publish_branch_cas(
             out3 = ""
         else:
             out3 = _read_pipe_line_bounded(out_fd, read_buf)
-        _cleanup_ref_tx_process(proc, send_abort=False, wait_grace=2.0 if out3 == "commit: ok" else 0.1)
+        _cleanup_ref_tx_process(proc, send_abort=False, wait_grace=2.0 if out3 == "commit: ok" else 0.1,
+                                stop_hook_children=stop_hook_children)
         cleaned_up = True
         if out3 == "commit: ok" and proc.returncode == 0:
             return True, ""
@@ -1443,16 +1442,16 @@ def _publish_branch_cas(
             "recovery journal preserved — run --recover"
         )
     finally:
-        if not cleaned_up:
-            _cleanup_ref_tx_process(
-                proc,
-                send_abort=handshake_ok and not commit_sent,
-                wait_grace=2.0 if handshake_ok else 0.1,
-            )
         try:
-            stderr_tmp.close()
-        except OSError:
-            pass
+            if not cleaned_up:
+                _cleanup_ref_tx_process(
+                    proc,
+                    send_abort=handshake_ok and not commit_sent,
+                    wait_grace=2.0 if handshake_ok else 0.1,
+                    stop_hook_children=stop_hook_children,
+                )
+        finally:
+            resources.close()
 
 
 def _reconcile_real_index_atomic(
@@ -1483,7 +1482,7 @@ def _reconcile_real_index_atomic(
     lock_fd: int | None = None
     while True:
         try:
-            flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
+            flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0)
             if hasattr(os, "O_NOFOLLOW"):
                 flags |= os.O_NOFOLLOW
             lock_fd = os.open(str(lock_path), flags, 0o600)
@@ -2639,10 +2638,21 @@ def run_checkpoint(
             normalized_paths.append(norm)
 
         target_snapshots: list[TargetSnapshot] = []
+        use_index_mode = os.name == "nt" and bool(normalized_paths) and not _git_config_bool(
+            root_real, "core.filemode", default=True
+        )
+        windows_placeholders = os.name == "nt" and bool(normalized_paths) and not _git_config_bool(
+            root_real, "core.symlinks", default=True
+        )
         for norm in normalized_paths:
             snap = _snapshot_worktree_target(root_real, norm)
             head_ent = head_tree_map.get(norm)
             idx_ent = real_index_entries.get(norm)
+            if idx_ent is not None and snap.mode == "100644":
+                if use_index_mode and idx_ent[0] == "100755":
+                    snap = replace(snap, mode="100755")
+                elif windows_placeholders and idx_ent[0] == "120000":
+                    raise CheckpointError(f"Refused to checkpoint a Git symlink placeholder as a regular file: {norm}")
 
             # Ambiguous / overlapping edit detection:
             # If path is already staged with a change vs HEAD AND worktree differs from staged index -> REFUSE!
