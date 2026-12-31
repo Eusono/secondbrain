@@ -1202,6 +1202,13 @@ class HealthAuditor:
                         )
             return
 
+        placeholder_modes: dict[str, str] = {}
+        if os.name == "nt" and self._is_git_repo:
+            symlinks = bc.git_run(self.root, ["config", "--bool", "--get", "core.symlinks"], read_only=True)
+            if symlinks.returncode == 0 and symlinks.stdout.strip() == b"false":
+                placeholder_modes, err = self._index_modes()
+                if err is not None:
+                    self.add("symlink_parity", "blocking", ".", err)
         areas = self.inventory.areas if self.inventory else []
         target_dirs = [Path(".")] + [Path(a) for a in areas]
         for rel_dir in target_dirs:
@@ -1249,6 +1256,16 @@ class HealthAuditor:
                             alias_rel,
                             f"Symlink {alias_rel} points to {link_target}, expected AGENTS.md",
                         )
+                elif placeholder_modes.get(alias_rel) == "120000":
+                    try:
+                        fd, _ = bc.open_regular_within_root(self.root, alias_rel)
+                        with os.fdopen(fd, "rb") as placeholder:
+                            valid_placeholder = placeholder.read(len(b"AGENTS.md") + 1) == b"AGENTS.md"
+                    except (bc.PathSafetyError, OSError):
+                        valid_placeholder = False
+                    if not valid_placeholder:
+                        self.add("symlink_parity", "blocking", alias_rel,
+                                 f"Invalid Git symlink placeholder {alias_rel}; expected exactly AGENTS.md")
                 elif alias_path.is_file():
                     alias_text = self._read_text(alias_rel, "symlink_parity")
                     if agents_bytes is not None and alias_text != agents_bytes:

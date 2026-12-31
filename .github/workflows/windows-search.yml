@@ -1,4 +1,4 @@
-name: Windows search
+name: SecondBrain platform checks
 
 on:
   pull_request:
@@ -8,21 +8,33 @@ permissions:
   contents: read
 
 jobs:
-  windows-search:
-    runs-on: windows-latest
+  platform-checks:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - run: python _meta/tests/test_search_windows.py
-      - name: Test Windows session ledger
+      - name: Test Windows search
+        if: runner.os == 'Windows'
+        run: python _meta/tests/test_search_windows.py
+      - name: Test session ledger
         working-directory: _meta/tests
         run: >-
           python -m unittest
           test_session_ledger.SessionCorrectnessTests.test_windows_lock_contention_and_junction_rejection
-          test_session_ledger.SessionCorrectnessTests.test_windows_checkpoint_and_recovery_fail_before_writes
           test_session_ledger.SessionCorrectnessTests.test_timestamp_isolation_and_acknowledging_b_leaves_a_pending
           test_session_ledger.SessionCorrectnessTests.test_appended_tail_same_size_mtime_rewrite_truncation_and_mutable_title_slot
           test_session_ledger.PortableReviewStateAndReconciliationTests.test_rebinding_relocation_and_workspace_identity_conflicts
           test_session_ledger.PortableReviewStateAndReconciliationTests.test_phase4b_explicit_cross_root_rebind_and_fail_closed_guards
+      - name: Test checkpoint and recovery
+        working-directory: _meta/tests
+        run: >-
+          python -m unittest
+          test_checkpoint.CheckpointTransactionTests.test_windows_checkpoint_rejects_unsafe_replacement
+          test_checkpoint.CheckpointTransactionTests.test_successful_two_commit_batch_frozen_boundary_and_unrelated_work_protection
+          test_checkpoint.CheckpointTransactionTests.test_crash_between_k_and_r_and_idempotent_recovery_and_journal_loss
+          test_checkpoint.CheckpointTransactionTests.test_unsupported_git_states_hooks_signing_and_zero_remote_ops

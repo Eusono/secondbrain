@@ -185,7 +185,8 @@ def _rename_handle(handle: int, directory: int, name: str) -> None:
         raise ctypes.WinError(_to_winerror(status))
 
 
-def atomic_write_text(path: Path, text: str) -> None:
+def atomic_write_bytes(path: Path, content: bytes, *,
+                       allowed_existing_bytes=None) -> None:
     if path.parent == path.parent.parent:
         raise PathSafetyError("Cannot atomically write into the drive root")
     with guarded_directory(path.parent.parent, create=True) as ancestor, ExitStack() as pin, ExitStack() as rename_pin:
@@ -197,6 +198,19 @@ def atomic_write_text(path: Path, text: str) -> None:
             pinned = _open_component(parent, True, pin)
         _require_ntfs(pinned)
         target = parent / _parts(path.name)[0]
+
+        def verify_existing() -> None:
+            try:
+                existing, _ = _open_leaf(target)
+            except FileNotFoundError:
+                if allowed_existing_bytes is not None and None not in allowed_existing_bytes:
+                    raise PathSafetyError(f"Concurrent deletion before atomic replace: {target}") from None
+                return
+            with os.fdopen(existing, "rb") as source:
+                if allowed_existing_bytes is not None and source.read() not in allowed_existing_bytes:
+                    raise PathSafetyError(f"Concurrent modification before atomic replace: {target}")
+
+        verify_existing()
         temp = parent / f".brain-{secrets.token_hex(16)}.tmp"
         # GENERIC_WRITE | DELETE; CREATE_NEW; OPEN_REPARSE_POINT.
         handle = _create_file("\\\\?\\" + str(temp), 0x40010000, 0, None, 1, 0x00200000, None)
@@ -208,17 +222,12 @@ def atomic_write_text(path: Path, text: str) -> None:
             _discard_temp(handle)
             _close(handle)
             raise
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as out:
+        with os.fdopen(fd, "wb") as out:
             try:
-                out.write(text)
+                out.write(content)
                 out.flush()
                 os.fsync(out.fileno())
-                try:
-                    existing, _ = _open_leaf(target)
-                except FileNotFoundError:
-                    pass
-                else:
-                    os.close(existing)
+                verify_existing()
                 # NTFS requires write sharing on the destination directory for rename.
                 # The no-delete handle still pins it, and the held temp file keeps it
                 # nonempty (NTFS rejects setting a reparse point on a nonempty directory).

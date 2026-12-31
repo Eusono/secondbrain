@@ -36,7 +36,7 @@ import sys
 import tempfile
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
@@ -458,7 +458,11 @@ def _read_pipe_line_bounded(fd: int, read_buf: bytearray, timeout_sec: float = 1
         if remaining <= 0:
             return None
         try:
-            ready, _, _ = select.select([fd], [], [], remaining)
+            if os.name == "nt":
+                from brain_process_windows import pipe_ready
+                ready = pipe_ready(fd, remaining)
+            else:
+                ready, _, _ = select.select([fd], [], [], remaining)
         except (OSError, ValueError):
             return None
         if not ready:
@@ -596,16 +600,20 @@ def _locked_verified_branch_tip(
     if not expected_tip:
         yield False, "missing_expected_tip", None
         return
-    stderr_tmp = tempfile.TemporaryFile(mode="w+b")
-    proc = subprocess.Popen(
-        ["git", "-C", str(root), "update-ref", "--stdin"],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=stderr_tmp,
-        env=_ref_tx_env(),
-        bufsize=0,
-        start_new_session=True,
-    )
+    resources = contextlib.ExitStack()
+    try:
+        stderr_tmp = resources.enter_context(tempfile.TemporaryFile(mode="w+b"))
+        args = ["git", "-C", str(root), "update-ref", "--stdin"]
+        options = dict(stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr_tmp,
+                       env=_ref_tx_env(), bufsize=0)
+        if os.name == "nt":
+            from brain_process_windows import owned_process
+            proc = resources.enter_context(owned_process(args, **options))
+        else:
+            proc = subprocess.Popen(args, start_new_session=True, **options)
+    except BaseException:
+        resources.close()
+        raise
     read_buf = bytearray()
     handshake_ok = False
     try:
@@ -643,11 +651,10 @@ def _locked_verified_branch_tip(
             return
         yield True, "verified", live_tip
     finally:
-        _cleanup_ref_tx_process(proc, send_abort=handshake_ok, wait_grace=2.0 if handshake_ok else 0.1)
         try:
-            stderr_tmp.close()
-        except OSError:
-            pass
+            _cleanup_ref_tx_process(proc, send_abort=handshake_ok, wait_grace=2.0 if handshake_ok else 0.1)
+        finally:
+            resources.close()
 
 def _verify_final_post_bindings(
     root: Path,
@@ -735,20 +742,26 @@ def _hook_subprocess_env(root: Path, *, iso_index: Path | None = None) -> dict[s
     return env
 
 
+def _invoke_hook(root: Path, hook: Path, args: Sequence[str], env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    if os.name != "nt":
+        return subprocess.run([str(hook), *args], cwd=root, env=env, capture_output=True,
+                              text=True, timeout=30, check=False)
+    from brain_process_windows import owned_process
+    command = ["git", "-C", str(root), "hook", "run", hook.name]
+    if args:
+        command.extend(("--", *args))
+    with owned_process(command, cwd=root, env=env, stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, text=True) as proc:
+        stdout, stderr = proc.communicate(timeout=30)
+        return subprocess.CompletedProcess(command, proc.returncode, stdout, stderr)
+
+
 def _run_pre_commit_hook(root: Path, iso_index: Path) -> None:
     hook = _find_executable_hook(root, "pre-commit")
     if hook is None:
         return
     env = _hook_subprocess_env(root, iso_index=iso_index)
-    proc = subprocess.run(
-        [str(hook)],
-        cwd=str(root),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
+    proc = _invoke_hook(root, hook, (), env)
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "").strip()
         raise CheckpointError(f"pre-commit hook rejected checkpoint (exit {proc.returncode}): {detail}")
@@ -767,28 +780,12 @@ def _run_message_hooks(root: Path, message: str, iso_index: Path) -> str:
         msg_path = Path(tf.name)
     try:
         if prep is not None:
-            proc = subprocess.run(
-                [str(prep), str(msg_path), "message"],
-                cwd=str(root),
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=False,
-            )
+            proc = _invoke_hook(root, prep, (str(msg_path), "message"), env)
             if proc.returncode != 0:
                 detail = (proc.stderr or proc.stdout or "").strip()
                 raise CheckpointError(f"prepare-commit-msg hook failed (exit {proc.returncode}): {detail}")
         if cmsg is not None:
-            proc = subprocess.run(
-                [str(cmsg), str(msg_path)],
-                cwd=str(root),
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=False,
-            )
+            proc = _invoke_hook(root, cmsg, (str(msg_path),), env)
             if proc.returncode != 0:
                 detail = (proc.stderr or proc.stdout or "").strip()
                 raise CheckpointError(f"commit-msg hook rejected message (exit {proc.returncode}): {detail}")
@@ -805,15 +802,7 @@ def _run_post_commit_hook(root: Path) -> str | None:
     if hook is None:
         return None
     env = _hook_subprocess_env(root)
-    proc = subprocess.run(
-        [str(hook)],
-        cwd=str(root),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
+    proc = _invoke_hook(root, hook, (), env)
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "").strip()
         return f"post-commit hook exited {proc.returncode}: {detail}"
@@ -1483,7 +1472,7 @@ def _reconcile_real_index_atomic(
     lock_fd: int | None = None
     while True:
         try:
-            flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
+            flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0)
             if hasattr(os, "O_NOFOLLOW"):
                 flags |= os.O_NOFOLLOW
             lock_fd = os.open(str(lock_path), flags, 0o600)
@@ -2582,8 +2571,6 @@ def run_checkpoint(
     fault_injector: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """Execute a deterministic local-only SecondBrain checkpoint transaction."""
-    if os.name == "nt":
-        raise CheckpointError("Checkpointing is not supported on native Windows")
     root_real = root.resolve(strict=True)
     sl = _load_session_ledger_module()
 
@@ -2641,10 +2628,21 @@ def run_checkpoint(
             normalized_paths.append(norm)
 
         target_snapshots: list[TargetSnapshot] = []
+        use_index_mode = os.name == "nt" and bool(normalized_paths) and not _git_config_bool(
+            root_real, "core.filemode", default=True
+        )
+        windows_placeholders = os.name == "nt" and bool(normalized_paths) and not _git_config_bool(
+            root_real, "core.symlinks", default=True
+        )
         for norm in normalized_paths:
             snap = _snapshot_worktree_target(root_real, norm)
             head_ent = head_tree_map.get(norm)
             idx_ent = real_index_entries.get(norm)
+            if idx_ent is not None and snap.mode == "100644":
+                if use_index_mode and idx_ent[0] == "100755":
+                    snap = replace(snap, mode="100755")
+                elif windows_placeholders and idx_ent[0] == "120000":
+                    raise CheckpointError(f"Refused to checkpoint a Git symlink placeholder as a regular file: {norm}")
 
             # Ambiguous / overlapping edit detection:
             # If path is already staged with a change vs HEAD AND worktree differs from staged index -> REFUSE!
@@ -3416,8 +3414,6 @@ def recover_checkpoint(
     lock_timeout: float = 10.0,
 ) -> dict[str, Any]:
     """Idempotently recover any pending machine-local checkpoint transaction journal."""
-    if os.name == "nt":
-        raise CheckpointError("Checkpoint recovery is not supported on native Windows")
     root_real = root.resolve(strict=True)
     sl = _load_session_ledger_module()
     lock_path = bc.resolve_safe_path(

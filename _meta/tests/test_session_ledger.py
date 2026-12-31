@@ -309,15 +309,6 @@ class SessionCorrectnessTests(unittest.TestCase):
                 self.assertEqual(report.store_status, "unsafe_symlink_store")
                 self.assertFalse(report.sessions)
 
-    @unittest.skipUnless(os.name == "nt", "requires native Windows")
-    def test_windows_checkpoint_and_recovery_fail_before_writes(self) -> None:
-        for operation in (ckpt.run_checkpoint, ckpt.recover_checkpoint):
-            with self.subTest(operation=operation.__name__):
-                with self.assertRaisesRegex(ckpt.CheckpointError, "not supported on native Windows"):
-                    operation(self.repo)
-        self.assertFalse((self.repo / "local").exists())
-        self.assertFalse((self.repo / bc.WORKSPACE_REL_PATH).exists())
-
     def test_timestamp_isolation_and_acknowledging_b_leaves_a_pending(self) -> None:
         ws_id, _ = bc.ensure_workspace_identity(self.repo)
         _git(self.repo, "add", bc.WORKSPACE_REL_PATH)

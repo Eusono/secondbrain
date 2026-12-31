@@ -1341,6 +1341,9 @@ def open_regular_within_root(root_real: Path, rel_posix: str) -> tuple[int, os.s
 
     Returns `(fd, fstat_result)`. Caller must close `fd`.
     """
+    if os.name == "nt":
+        from brain_search_windows import open_regular
+        return open_regular(root_real, rel_posix)
     norm = normalize_rel_posix(rel_posix, strip_whitespace=False, normalize_separators=False)
     slash_idx = norm.rfind("/")
     parent_rel = norm[:slash_idx] if slash_idx != -1 else ""
@@ -1759,8 +1762,12 @@ def atomic_write_within_root(
     allowed_existing_bytes: Sequence[bytes | None] | None = None,
     mode: int | None = None,
 ) -> None:
-    """Atomically replace a regular file strictly inside `root_real` anchored to a `dir_fd` `O_NOFOLLOW` handle."""
+    """Atomically replace a regular file inside `root_real` with guarded file access."""
     norm = normalize_rel_posix(rel_posix, strip_whitespace=False, normalize_separators=False)
+    if os.name == "nt":
+        from brain_search_windows import atomic_write_bytes
+        atomic_write_bytes(root_real / norm, content, allowed_existing_bytes=allowed_existing_bytes)
+        return
     slash_idx = norm.rfind("/")
     parent_rel = norm[:slash_idx] if slash_idx != -1 else ""
     leaf = norm[slash_idx + 1 :] if slash_idx != -1 else norm
@@ -1847,8 +1854,8 @@ def atomic_write_within_root(
 def atomic_write_text(path: Path, text: str) -> None:
     """Atomically replace `path` on the same filesystem with fsync."""
     if os.name == "nt":
-        from brain_search_windows import atomic_write_text as windows_write_text
-        windows_write_text(path.absolute(), text)
+        from brain_search_windows import atomic_write_bytes
+        atomic_write_bytes(path.absolute(), text.encode("utf-8"))
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
