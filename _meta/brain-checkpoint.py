@@ -493,6 +493,7 @@ def _cleanup_ref_tx_process(
     *,
     send_abort: bool,
     wait_grace: float,
+    stop_hook_children: Callable[[], None] | None = None,
 ) -> None:
     """Bounded cleanup of a checkpoint-owned `git update-ref --stdin` process group.
 
@@ -525,6 +526,13 @@ def _cleanup_ref_tx_process(
         try:
             proc.wait(timeout=wait_grace)
         except subprocess.TimeoutExpired:
+            if stop_hook_children is not None:
+                stop_hook_children()
+                try:
+                    proc.wait(timeout=3.0)
+                    return
+                except subprocess.TimeoutExpired:
+                    pass
             sent_sigterm = True
             if pgid is not None:
                 try:
@@ -586,6 +594,16 @@ def _cleanup_ref_tx_process(
                 time.sleep(0.02)
 
 
+def _start_ref_transaction(resources: contextlib.ExitStack, root: Path, stderr: Any, *args: str):
+    command = ["git", "-C", str(root), "update-ref", "--stdin", *args]
+    options = dict(stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr,
+                   env=_ref_tx_env(), bufsize=0)
+    if os.name == "nt":
+        from brain_process_windows import owned_process
+        return resources.enter_context(owned_process(command, **options))
+    return subprocess.Popen(command, start_new_session=True, **options), None
+
+
 @contextlib.contextmanager
 def _locked_verified_branch_tip(
     root: Path,
@@ -603,14 +621,7 @@ def _locked_verified_branch_tip(
     resources = contextlib.ExitStack()
     try:
         stderr_tmp = resources.enter_context(tempfile.TemporaryFile(mode="w+b"))
-        args = ["git", "-C", str(root), "update-ref", "--stdin"]
-        options = dict(stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr_tmp,
-                       env=_ref_tx_env(), bufsize=0)
-        if os.name == "nt":
-            from brain_process_windows import owned_process
-            proc = resources.enter_context(owned_process(args, **options))
-        else:
-            proc = subprocess.Popen(args, start_new_session=True, **options)
+        proc, stop_hook_children = _start_ref_transaction(resources, root, stderr_tmp)
     except BaseException:
         resources.close()
         raise
@@ -652,7 +663,8 @@ def _locked_verified_branch_tip(
         yield True, "verified", live_tip
     finally:
         try:
-            _cleanup_ref_tx_process(proc, send_abort=handshake_ok, wait_grace=2.0 if handshake_ok else 0.1)
+            _cleanup_ref_tx_process(proc, send_abort=handshake_ok, wait_grace=2.0 if handshake_ok else 0.1,
+                                    stop_hook_children=stop_hook_children)
         finally:
             resources.close()
 
@@ -751,7 +763,7 @@ def _invoke_hook(root: Path, hook: Path, args: Sequence[str], env: dict[str, str
     if args:
         command.extend(("--", *args))
     with owned_process(command, cwd=root, env=env, stdout=subprocess.PIPE,
-                       stderr=subprocess.PIPE, text=True) as proc:
+                       stderr=subprocess.PIPE, text=True) as (proc, _):
         stdout, stderr = proc.communicate(timeout=30)
         return subprocess.CompletedProcess(command, proc.returncode, stdout, stderr)
 
@@ -1354,16 +1366,13 @@ def _publish_branch_cas(
         return False, f"Active HEAD moved concurrently (expected '{branch_ref}', got '{cur_sym}')"
 
     expected_is_unborn = bool(expected_old_oid) and set(expected_old_oid) == {"0"}
-    stderr_tmp = tempfile.TemporaryFile(mode="w+b")
-    proc = subprocess.Popen(
-        ["git", "-C", str(root), "update-ref", "--stdin", "-m", reflog_msg],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=stderr_tmp,
-        env=_ref_tx_env(),
-        bufsize=0,
-        start_new_session=True,
-    )
+    resources = contextlib.ExitStack()
+    try:
+        stderr_tmp = resources.enter_context(tempfile.TemporaryFile(mode="w+b"))
+        proc, stop_hook_children = _start_ref_transaction(resources, root, stderr_tmp, "-m", reflog_msg)
+    except BaseException:
+        resources.close()
+        raise
     read_buf = bytearray()
     handshake_ok = False
     commit_sent = False
@@ -1387,7 +1396,7 @@ def _publish_branch_cas(
             out1 = _read_pipe_line_bounded(out_fd, read_buf)
             out2 = _read_pipe_line_bounded(out_fd, read_buf) if out1 == "start: ok" else None
         if out1 != "start: ok" or out2 != "prepare: ok":
-            _cleanup_ref_tx_process(proc, send_abort=False, wait_grace=0.1)
+            _cleanup_ref_tx_process(proc, send_abort=False, wait_grace=0.1, stop_hook_children=stop_hook_children)
             cleaned_up = True
             err_txt = _read_stderr()
             reason = "handshake_timeout" if (out1 is None or out2 is None) else (err_txt or out2 or out1 or f"update-ref exit {proc.returncode}")
@@ -1418,7 +1427,8 @@ def _publish_branch_cas(
             out3 = ""
         else:
             out3 = _read_pipe_line_bounded(out_fd, read_buf)
-        _cleanup_ref_tx_process(proc, send_abort=False, wait_grace=2.0 if out3 == "commit: ok" else 0.1)
+        _cleanup_ref_tx_process(proc, send_abort=False, wait_grace=2.0 if out3 == "commit: ok" else 0.1,
+                                stop_hook_children=stop_hook_children)
         cleaned_up = True
         if out3 == "commit: ok" and proc.returncode == 0:
             return True, ""
@@ -1432,16 +1442,16 @@ def _publish_branch_cas(
             "recovery journal preserved — run --recover"
         )
     finally:
-        if not cleaned_up:
-            _cleanup_ref_tx_process(
-                proc,
-                send_abort=handshake_ok and not commit_sent,
-                wait_grace=2.0 if handshake_ok else 0.1,
-            )
         try:
-            stderr_tmp.close()
-        except OSError:
-            pass
+            if not cleaned_up:
+                _cleanup_ref_tx_process(
+                    proc,
+                    send_abort=handshake_ok and not commit_sent,
+                    wait_grace=2.0 if handshake_ok else 0.1,
+                    stop_hook_children=stop_hook_children,
+                )
+        finally:
+            resources.close()
 
 
 def _reconcile_real_index_atomic(

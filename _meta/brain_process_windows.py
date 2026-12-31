@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import ctypes
 from ctypes import wintypes
 import msvcrt
+from pathlib import PureWindowsPath
 import subprocess
 import time
 
@@ -25,6 +26,53 @@ _assign = _bind(_kernel, "AssignProcessToJobObject", wintypes.BOOL, wintypes.HAN
 _resume = _bind(_nt, "NtResumeProcess", wintypes.LONG, wintypes.HANDLE)
 _peek = _bind(_kernel, "PeekNamedPipe", wintypes.BOOL, wintypes.HANDLE, wintypes.LPVOID,
               wintypes.DWORD, wintypes.LPDWORD, wintypes.LPDWORD, wintypes.LPDWORD)
+_query_job = _bind(_kernel, "QueryInformationJobObject", wintypes.BOOL, wintypes.HANDLE,
+                   ctypes.c_int, wintypes.LPVOID, wintypes.DWORD, wintypes.LPDWORD)
+_open_process = _bind(_kernel, "OpenProcess", wintypes.HANDLE,
+                      wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+_in_job = _bind(_kernel, "IsProcessInJob", wintypes.BOOL,
+                wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(wintypes.BOOL))
+_image = _bind(_kernel, "QueryFullProcessImageNameW", wintypes.BOOL,
+               wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, wintypes.LPDWORD)
+_terminate = _bind(_kernel, "TerminateProcess", wintypes.BOOL, wintypes.HANDLE, wintypes.UINT)
+
+
+def _stop_hook_children(job: int, git_pid: int) -> None:
+    """Stop owned hook processes first, giving Git a chance to unwind its ref locks."""
+    capacity = 8
+    for _ in range(8):
+        class ProcessList(ctypes.Structure):
+            _fields_ = [("assigned", wintypes.DWORD), ("count", wintypes.DWORD),
+                        ("pids", ctypes.c_size_t * capacity)]
+
+        processes = ProcessList()
+        if _query_job(job, 3, ctypes.byref(processes), ctypes.sizeof(processes), None):
+            break
+        if ctypes.get_last_error() != 234:  # ERROR_MORE_DATA
+            return
+        capacity = max(2 * capacity, processes.assigned)
+    else:
+        return
+
+    for pid in processes.pids[:processes.count]:
+        if pid == git_pid:
+            continue
+        child = _open_process(0x1001, False, pid)  # QUERY_LIMITED_INFORMATION | TERMINATE
+        if not child:
+            continue
+        try:
+            member = wintypes.BOOL()
+            if not _in_job(child, job, ctypes.byref(member)) or not member.value:
+                continue
+            image = ctypes.create_unicode_buffer(32768)
+            length = wintypes.DWORD(len(image))
+            if not _image(child, 0, image, ctypes.byref(length)):
+                continue
+            # The Git for Windows launcher may start the real git.exe as a child.
+            if PureWindowsPath(image.value).name.casefold() != "git.exe":
+                _terminate(child, 1)
+        finally:
+            _close(child)
 
 
 class _BasicLimits(ctypes.Structure):
@@ -59,7 +107,7 @@ def owned_process(args, **kwargs):
             status = _resume(int(proc._handle))
             if status < 0:
                 raise OSError(f"Cannot resume Windows child (NTSTATUS {status:#x})")
-            yield proc
+            yield proc, lambda: _stop_hook_children(job, proc.pid)
         finally:
             _close(job)
             job = None

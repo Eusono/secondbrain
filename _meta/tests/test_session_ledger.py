@@ -279,15 +279,23 @@ class SessionCorrectnessTests(unittest.TestCase):
         child = (
             "import sys; from pathlib import Path; import brain_common as bc\n"
             "try:\n"
-            "    with bc.FileLock(Path(sys.argv[1]), timeout_seconds=0.1): pass\n"
+            "    with bc.FileLock(Path(sys.argv[1]), timeout_seconds=0.1, shared=sys.argv[2] == 'shared'): pass\n"
             "except bc.LockError as exc:\n"
             "    if str(exc).startswith('Timed out'): sys.exit(42)\n"
             "    raise\n"
         )
         args = [sys.executable, "-c", child, str(lock)]
+
+        def child_result(mode: str) -> int:
+            return subprocess.run([*args, mode], cwd=REPO_ROOT / "_meta", timeout=10).returncode
+
+        with bc.FileLock(lock, shared=True):
+            self.assertEqual(child_result("shared"), 0)
+            self.assertEqual(child_result("exclusive"), 42)
         with bc.FileLock(lock):
-            self.assertEqual(subprocess.run(args, cwd=REPO_ROOT / "_meta").returncode, 42)
-        subprocess.run(args, cwd=REPO_ROOT / "_meta", check=True)
+            self.assertEqual(child_result("shared"), 42)
+            self.assertEqual(child_result("exclusive"), 42)
+        self.assertEqual(child_result("exclusive"), 0)
 
         sid = "01a00001-aaaa-4000-8000-000000000001"
         self.bucket.rmdir()

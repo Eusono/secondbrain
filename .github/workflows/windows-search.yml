@@ -35,6 +35,8 @@ jobs:
         run: >-
           python -m unittest
           test_checkpoint.CheckpointTransactionTests.test_windows_checkpoint_rejects_unsafe_replacement
+          test_checkpoint.CheckpointTransactionTests.test_windows_stalled_ref_hook_releases_locks
+          test_checkpoint.CheckpointTransactionTests.test_fix5_stalled_hook_ignoring_sigterm_cleaned_up_without_touching_unrelated
           test_checkpoint.CheckpointTransactionTests.test_successful_two_commit_batch_frozen_boundary_and_unrelated_work_protection
           test_checkpoint.CheckpointTransactionTests.test_crash_between_k_and_r_and_idempotent_recovery_and_journal_loss
           test_checkpoint.CheckpointTransactionTests.test_unsupported_git_states_hooks_signing_and_zero_remote_ops
