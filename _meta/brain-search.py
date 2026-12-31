@@ -336,7 +336,7 @@ def _collect_corpus_stats(
         for rel in sorted(rel for siblings in by_parent.values() for rel, _ in siblings):
             try:
                 fd, st = _open_search_file(root_real, rel)
-            except (bc.PathSafetyError, FileNotFoundError):
+            except (bc.PathSafetyError, FileNotFoundError, IsADirectoryError, NotADirectoryError):
                 continue
             except OSError as exc:
                 raise SearchError(f"Cannot stat searchable file '{rel}': {exc}") from exc
@@ -384,7 +384,7 @@ def _read_corpus_file(root_real: Path, rel_posix: str) -> CorpusFile | None:
     """Read a workspace Markdown file, skipping vanished files and rejected links."""
     try:
         fd, st = _open_search_file(root_real, rel_posix)
-    except (bc.PathSafetyError, FileNotFoundError):
+    except (bc.PathSafetyError, FileNotFoundError, IsADirectoryError, NotADirectoryError):
         return None
     except OSError as exc:
         raise SearchError(f"Cannot read searchable file '{rel_posix}': {exc}") from exc

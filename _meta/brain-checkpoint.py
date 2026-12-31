@@ -2582,6 +2582,8 @@ def run_checkpoint(
     fault_injector: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """Execute a deterministic local-only SecondBrain checkpoint transaction."""
+    if os.name == "nt":
+        raise CheckpointError("Checkpointing is not supported on native Windows")
     root_real = root.resolve(strict=True)
     sl = _load_session_ledger_module()
 
@@ -3414,6 +3416,8 @@ def recover_checkpoint(
     lock_timeout: float = 10.0,
 ) -> dict[str, Any]:
     """Idempotently recover any pending machine-local checkpoint transaction journal."""
+    if os.name == "nt":
+        raise CheckpointError("Checkpoint recovery is not supported on native Windows")
     root_real = root.resolve(strict=True)
     sl = _load_session_ledger_module()
     lock_path = bc.resolve_safe_path(

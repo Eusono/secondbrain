@@ -32,6 +32,7 @@ import stat
 import subprocess
 import sys
 import uuid
+from contextlib import ExitStack
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -665,6 +666,20 @@ def _resolve_omp_store_root(
                 )
         raw_store = default_agent_dir / "sessions"
 
+    if os.name == "nt":
+        from brain_search_windows import guarded_directory
+        try:
+            with guarded_directory(raw_store.absolute()) as store:
+                return store, "verified", None
+        except (bc.PathSafetyError, NotADirectoryError) as exc:
+            return raw_store, "unsafe_symlink_store", f"Unsafe OMP session store path: {exc}"
+        except FileNotFoundError:
+            return raw_store, "store_unavailable", "OMP session store directory does not exist"
+        except PermissionError:
+            return raw_store, "permission_denied", "Permission denied accessing OMP session store"
+        except OSError as exc:
+            return raw_store, "store_unavailable", f"Cannot open OMP session store: {exc}"
+
     if not os.path.lexists(raw_store):
         return raw_store, "store_unavailable", "OMP session store directory does not exist"
     try:
@@ -1237,10 +1252,30 @@ def discover_omp_sessions(
     if hasattr(os, "O_NONBLOCK"):
         leaf_flags |= os.O_NONBLOCK
     for bucket_name in candidates:
-        bucket_fd, b_err = _open_bucket_dir_fd(store_real, bucket_name)
+        bucket_path = store_real / bucket_name
+        handles = ExitStack()
+        if os.name == "nt":
+            from brain_search_windows import guarded_directory
+            try:
+                bucket_dir: int | Path = handles.enter_context(guarded_directory(bucket_path))
+            except FileNotFoundError:
+                continue
+            except (bc.PathSafetyError, NotADirectoryError):
+                b_err = "unsafe_symlink"
+            except PermissionError:
+                b_err = "permission_denied"
+            except OSError as exc:
+                b_err = f"open_bucket_error: {exc}"
+            else:
+                b_err = None
+        else:
+            bucket_fd, b_err = _open_bucket_dir_fd(store_real, bucket_name)
+            if bucket_fd is not None:
+                bucket_dir = bucket_fd
+                handles.callback(os.close, bucket_fd)
         if b_err == "missing":
             continue
-        if b_err is not None or bucket_fd is None:
+        if b_err is not None:
             discovery_complete = False
             if b_err == "unsafe_symlink":
                 warnings.append(f"Rejected unsafe symlink workspace bucket '{bucket_name}'")
@@ -1251,10 +1286,9 @@ def discover_omp_sessions(
             continue
 
         any_bucket_found = True
-        bucket_path = store_real / bucket_name
-        try:
+        with handles:
             try:
-                entries = sorted(os.listdir(bucket_fd))
+                entries = sorted(os.listdir(bucket_dir))
             except PermissionError:
                 discovery_complete = False
                 warnings.append(f"Permission denied listing workspace bucket '{bucket_name}'")
@@ -1271,7 +1305,18 @@ def discover_omp_sessions(
                     )
                     continue
                 try:
-                    tfd = os.open(entry_name, leaf_flags, dir_fd=bucket_fd)
+                    if isinstance(bucket_dir, Path):
+                        from brain_search_windows import open_regular
+                        tfd, _ = open_regular(bucket_dir, entry_name, share_write=True)
+                    else:
+                        tfd = os.open(entry_name, leaf_flags, dir_fd=bucket_dir)
+                except bc.PathSafetyError:
+                    excluded_counts["unsafe_symlink"] = excluded_counts.get("unsafe_symlink", 0) + 1
+                    warnings.append(f"Excluded reparse-point transcript candidate '{entry_name}'")
+                    continue
+                except IsADirectoryError:
+                    excluded_counts["subdirectory"] = excluded_counts.get("subdirectory", 0) + 1
+                    continue
                 except PermissionError:
                     discovery_complete = False
                     warnings.append(f"Permission denied reading transcript candidate '{entry_name}'")
@@ -1324,8 +1369,6 @@ def discover_omp_sessions(
                     found_by_id.setdefault(insp.session_id, []).append(insp)
                 finally:
                     os.close(tfd)
-        finally:
-            os.close(bucket_fd)
     # Include explicitly verified cross-root rebound transcripts from local/session-bindings.json
     # ONLY when matching committed workspace_id and committed portable evidence exist in Git HEAD.
     _inject_cross_root_rebound_sessions(
@@ -1807,13 +1850,20 @@ def load_session_bindings(root: Path) -> tuple[dict[str, Any] | None, list[str]]
         path = bc.resolve_safe_path(root, bc.SESSION_BINDINGS_REL_PATH, allow_symlink_leaf=False, allow_symlink_dirs=False)
     except bc.PathSafetyError as exc:
         return None, [str(exc)]
-    if not os.path.lexists(path):
-        return None, []
-    if not path.is_file():
-        return None, [f"{bc.SESSION_BINDINGS_REL_PATH} must be a regular file"]
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        if os.name == "nt":
+            fd, _ = bc.open_regular_nofollow_path(path)
+            with os.fdopen(fd, encoding="utf-8") as handle:
+                data = json.load(handle)
+        else:
+            if not os.path.lexists(path):
+                return None, []
+            if not path.is_file():
+                return None, [f"{bc.SESSION_BINDINGS_REL_PATH} must be a regular file"]
+            data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None, []
+    except (bc.PathSafetyError, OSError, UnicodeDecodeError, ValueError) as exc:
         return None, [f"Cannot parse {bc.SESSION_BINDINGS_REL_PATH}: {exc}"]
     if not isinstance(data, dict) or data.get("schema_version") != BINDINGS_SCHEMA_VERSION:
         return None, [f"Unsupported or malformed {bc.SESSION_BINDINGS_REL_PATH}"]

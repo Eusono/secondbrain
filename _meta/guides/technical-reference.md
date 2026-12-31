@@ -48,6 +48,7 @@ All commands run from the repository root using Python 3.11+ (or pass `--root <p
   ```
   Automatically builds and incrementally maintains `local/brain-search.db` (SQLite FTS5) on supported POSIX hosts. Native Windows uses read-only direct-file search on local drives without creating the index. This does not enable Windows checkpointing or other write automation.
 - **Session ledger inspection, boundary capture, and explicit cross-root rebinding:**
+  These commands support native Windows on local NTFS drives. Windows checkpointing is still unsupported.
   ```sh
   python3 _meta/session-ledger.py status [--json]
   python3 _meta/session-ledger.py capture [--json]

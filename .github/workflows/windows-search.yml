@@ -16,3 +16,13 @@ jobs:
         with:
           python-version: '3.13'
       - run: python _meta/tests/test_search_windows.py
+      - name: Test Windows session ledger
+        working-directory: _meta/tests
+        run: >-
+          python -m unittest
+          test_session_ledger.SessionCorrectnessTests.test_windows_lock_contention_and_junction_rejection
+          test_session_ledger.SessionCorrectnessTests.test_windows_checkpoint_and_recovery_fail_before_writes
+          test_session_ledger.SessionCorrectnessTests.test_timestamp_isolation_and_acknowledging_b_leaves_a_pending
+          test_session_ledger.SessionCorrectnessTests.test_appended_tail_same_size_mtime_rewrite_truncation_and_mutable_title_slot
+          test_session_ledger.PortableReviewStateAndReconciliationTests.test_rebinding_relocation_and_workspace_identity_conflicts
+          test_session_ledger.PortableReviewStateAndReconciliationTests.test_phase4b_explicit_cross_root_rebind_and_fail_closed_guards

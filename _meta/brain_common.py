@@ -1377,6 +1377,10 @@ def open_regular_nofollow_path(path: Path) -> tuple[int, os.stat_result]:
     standard root firmlinks (`/tmp -> private/tmp`, `/var -> private/var`, `/etc -> private/etc`) at depth 0.
     Caller must close the returned file descriptor.
     """
+    if os.name == "nt":
+        from brain_search_windows import open_regular
+        absolute = path.absolute()
+        return open_regular(Path(absolute.anchor), "/".join(absolute.parts[1:]), share_write=True)
     raw_str = os.path.abspath(str(path))
     if "\x00" in raw_str:
         raise PathSafetyError("NUL byte rejected in path")
@@ -1842,6 +1846,10 @@ def atomic_write_within_root(
 
 def atomic_write_text(path: Path, text: str) -> None:
     """Atomically replace `path` on the same filesystem with fsync."""
+    if os.name == "nt":
+        from brain_search_windows import atomic_write_text as windows_write_text
+        windows_write_text(path.absolute(), text)
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
     tmp_path = Path(tmp_name)
@@ -1860,7 +1868,7 @@ def atomic_write_text(path: Path, text: str) -> None:
         raise
 
 class FileLock:
-    """POSIX `flock` lock (exclusive or shared) on a sibling lock file under `local/locks/`."""
+    """Exclusive or shared OS lock on a sibling lock file under `local/locks/`."""
 
     def __init__(
         self,
@@ -1876,7 +1884,27 @@ class FileLock:
         self.shared = shared
         self._fd: int | None = None
 
+    def _acquire_windows(self) -> None:
+        from brain_search_windows import open_lock, try_lock
+        try:
+            fd = open_lock(self.lock_path.absolute())
+        except (OSError, PathSafetyError) as exc:
+            raise LockError(f"Cannot open lock file {self.lock_path}: {exc}") from exc
+        deadline = time.monotonic() + self.timeout_seconds
+        try:
+            while not try_lock(fd, shared=self.shared):
+                if time.monotonic() >= deadline:
+                    raise LockError(f"Timed out waiting for lock {self.lock_path}")
+                time.sleep(self.poll_seconds)
+        except BaseException:
+            os.close(fd)
+            raise
+        self._fd = fd
+
     def acquire(self) -> None:
+        if os.name == "nt":
+            self._acquire_windows()
+            return
         if fcntl is None:  # pragma: no cover
             raise UnsupportedPlatformError("POSIX fcntl file locking is unavailable on this platform")
         try:
